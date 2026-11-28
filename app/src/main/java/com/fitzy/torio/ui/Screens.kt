@@ -232,6 +232,9 @@ private fun PlayerScreen(vm: TorioViewModel) {
             Text("Voice clarity", Modifier.weight(1f)); Switch(p.dsp, { vm.player.setDsp(it) })
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Isolate voice (reduce background music)", Modifier.weight(1f)); Switch(p.isolate, { vm.player.setIsolate(it) })
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Skip silence", Modifier.weight(1f)); Switch(p.skipSilence, { vm.player.setSkipSilence(it) })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

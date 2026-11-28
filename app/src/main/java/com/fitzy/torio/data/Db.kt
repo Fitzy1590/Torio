@@ -110,6 +110,9 @@ class Settings(ctx: Context) {
     var dspOn: Boolean
         get() = sp.getBoolean("dsp", true)
         set(v) = sp.edit().putBoolean("dsp", v).apply()
+    var voiceIsolate: Boolean
+        get() = sp.getBoolean("voice_isolate", false)
+        set(v) = sp.edit().putBoolean("voice_isolate", v).apply()
     var skipSilence: Boolean
         get() = sp.getBoolean("skip_silence", false)
         set(v) = sp.edit().putBoolean("skip_silence", v).apply()

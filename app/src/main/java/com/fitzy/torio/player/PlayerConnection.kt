@@ -30,6 +30,7 @@ data class PlayerUi(
     val speed: Float = 1f,
     val dsp: Boolean = true,
     val skipSilence: Boolean = false,
+    val isolate: Boolean = false,
     /** Embedded M4B / CUE chapters on the whole-book timeline; empty = use trackTitles as chapters. */
     val chapters: List<Chapter> = emptyList(),
     val bookPositionMs: Long = 0,
@@ -43,7 +44,7 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var controller: MediaController? = null
     private val pending = mutableListOf<(MediaController) -> Unit>()
-    private val _ui = MutableStateFlow(PlayerUi(speed = c.settings.speed, dsp = c.settings.dspOn, skipSilence = c.settings.skipSilence))
+    private val _ui = MutableStateFlow(PlayerUi(speed = c.settings.speed, dsp = c.settings.dspOn, skipSilence = c.settings.skipSilence, isolate = c.settings.voiceIsolate))
     val ui = _ui.asStateFlow()
     private var meta = Triple("", "", null as String?)
     private var titles = emptyList<String>()
@@ -173,6 +174,12 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
         withController { it.sendCustomCommand(DSP_CMD, android.os.Bundle().apply { putBoolean("on", on) }) }
     }
 
+    fun setIsolate(on: Boolean) {
+        c.settings.voiceIsolate = on
+        _ui.value = _ui.value.copy(isolate = on)
+        withController { it.sendCustomCommand(ISOLATE_CMD, android.os.Bundle().apply { putBoolean("on", on) }) }
+    }
+
     fun setSleep(minutes: Int) =
         withController { it.sendCustomCommand(SLEEP_CMD, android.os.Bundle().apply { putInt("min", minutes) }) }
 
@@ -185,6 +192,7 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
     companion object {
         val SILENCE_CMD = androidx.media3.session.SessionCommand("torio.silence", android.os.Bundle.EMPTY)
         val SLEEP_CMD = androidx.media3.session.SessionCommand("torio.sleep", android.os.Bundle.EMPTY)
+        val ISOLATE_CMD = androidx.media3.session.SessionCommand("torio.isolate", android.os.Bundle.EMPTY)
         val DSP_CMD = androidx.media3.session.SessionCommand("torio.dsp", android.os.Bundle.EMPTY)
     }
 }
