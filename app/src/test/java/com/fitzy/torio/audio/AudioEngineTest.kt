@@ -85,3 +85,36 @@ class AudioEngineTest {
         assertEquals(41_000L, AutoRewind.resumePosition(51_000, 5_000 * 60L, 50_000)) // 1s into chapter -> may cross
     }
 }
+
+class SleepTimerTest {
+    @org.junit.Test fun fadeAndReset() {
+        val t = com.fitzy.torio.audio.dsp.SleepTimer(10 * 60_000, 60_000, 600_000)
+        org.junit.Assert.assertEquals(1f, t.gain(500_000), 0f)
+        org.junit.Assert.assertEquals(0.5f, t.gain(570_000), 0.001f)
+        org.junit.Assert.assertTrue(t.done(600_000))
+        t.reset(580_000)
+        org.junit.Assert.assertFalse(t.done(600_000)); org.junit.Assert.assertEquals(1f, t.gain(600_000), 0f)
+    }
+    @org.junit.Test fun shakeDebounced() {
+        val s = com.fitzy.torio.audio.dsp.ShakeDetector()
+        org.junit.Assert.assertFalse(s.onSample(0f, 0f, 9.8f, 0))
+        org.junit.Assert.assertTrue(s.onSample(12f, 10f, 5f, 100))
+        org.junit.Assert.assertFalse(s.onSample(12f, 10f, 5f, 600))
+        org.junit.Assert.assertTrue(s.onSample(12f, 10f, 5f, 1200))
+    }
+}
+
+class AbsMergeTest {
+    private val m = com.fitzy.torio.sync.AbsMerge
+    @org.junit.Test fun locate() {
+        org.junit.Assert.assertEquals(1 to 500L, m.locate(listOf(1000L, 2000L), 1500))
+        org.junit.Assert.assertEquals(1 to 2000L, m.locate(listOf(1000L, 2000L), 9999))
+        org.junit.Assert.assertNull(m.locate(listOf(1000L, 0L), 1500))
+    }
+    @org.junit.Test fun newestWinsTieFurthest() {
+        org.junit.Assert.assertTrue(m.remoteWins(1, 500, 2, 100))
+        org.junit.Assert.assertFalse(m.remoteWins(2, 100, 1, 500))
+        org.junit.Assert.assertTrue(m.remoteWins(2, 100, 2, 500))
+        org.junit.Assert.assertFalse(m.remoteWins(2, 500, 2, 100))
+    }
+}

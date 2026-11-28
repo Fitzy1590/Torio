@@ -39,13 +39,14 @@ class VoiceDspEnhancer {
     private fun applyVoiceCurve(e: Equalizer) {
         val range = e.bandLevelRange
         val lo = range[0]; val hi = range[1]
+        val narrator = (0 until e.numberOfBands).minByOrNull { Math.abs(e.getCenterFreq(it.toShort()) / 1000 - 2500) }
         for (b in 0 until e.numberOfBands) {
             val hz = e.getCenterFreq(b.toShort()) / 1000
             val gain = when {
+                b == narrator -> 650     // narrator boost: band nearest 2.5 kHz, +6.5 dB
                 hz < 90 -> -800          // rumble
                 hz < 250 -> -300         // mud
-                hz in 1000..2500 -> 500  // intelligibility
-                hz in 2501..5000 -> 600  // consonant clarity / sibilance edge
+                hz in 1000..5000 -> 300  // intelligibility / consonant clarity
                 hz > 8000 -> 100         // air
                 else -> 0
             }

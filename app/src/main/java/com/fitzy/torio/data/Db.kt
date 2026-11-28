@@ -113,6 +113,21 @@ class Settings(ctx: Context) {
     var skipSilence: Boolean
         get() = sp.getBoolean("skip_silence", false)
         set(v) = sp.edit().putBoolean("skip_silence", v).apply()
+    var absUrl: String
+        get() = sp.getString("abs_url", "") ?: ""
+        set(v) = sp.edit().putString("abs_url", v.trim().trimEnd('/')).apply()
+    var absToken: String
+        get() = sp.getString("abs_token", "") ?: ""
+        set(v) = sp.edit().putString("abs_token", v.trim()).apply()
+    var absLastSync: Long
+        get() = sp.getLong("abs_last_sync", 0L)
+        set(v) = sp.edit().putLong("abs_last_sync", v).apply()
+    /** TorBox book id -> Audiobookshelf library item id, learned by title search on first sync. */
+    fun absItem(bookId: String): String? = sp.getString("abs_item_$bookId", null)
+    fun setAbsItem(bookId: String, itemId: String) = sp.edit().putString("abs_item_$bookId", itemId).apply()
+    var autoRewind: Boolean
+        get() = sp.getBoolean("auto_rewind", true)
+        set(v) = sp.edit().putBoolean("auto_rewind", v).apply()
     var autoResume: Boolean
         get() = sp.getBoolean("auto_resume", true)
         set(v) = sp.edit().putBoolean("auto_resume", v).apply()

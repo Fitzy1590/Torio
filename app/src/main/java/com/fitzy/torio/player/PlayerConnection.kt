@@ -8,6 +8,10 @@ import androidx.media3.common.*
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.fitzy.torio.AppContainer
+import com.fitzy.torio.audio.Chapter
+import com.fitzy.torio.audio.FileSource
+import com.fitzy.torio.audio.M4bChapterParser
+import com.fitzy.torio.audio.seek.UndoJumpController
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.*
@@ -26,6 +30,12 @@ data class PlayerUi(
     val speed: Float = 1f,
     val dsp: Boolean = true,
     val skipSilence: Boolean = false,
+    /** Embedded M4B / CUE chapters on the whole-book timeline; empty = use trackTitles as chapters. */
+    val chapters: List<Chapter> = emptyList(),
+    val bookPositionMs: Long = 0,
+    val bookDurationMs: Long = 0,
+    val undoVisible: Boolean = false,
+    val sleepLeftMs: Long = 0,
 )
 
 /** UI-side handle to the service's player. All UI state flows from here. */
@@ -38,6 +48,10 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
     private var meta = Triple("", "", null as String?)
     private var titles = emptyList<String>()
     private var bookId: String? = null
+    private var chapters = emptyList<Chapter>()
+    private var trackDurs = emptyList<Long>()
+    private val undo = UndoJumpController()
+    private var undoHide: Job? = null
 
     init {
         val token = SessionToken(ctx, ComponentName(ctx, Media3AudioService::class.java))
@@ -63,8 +77,16 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
             isPlaying = mc.isPlaying, trackIndex = mc.currentMediaItemIndex, trackTitles = titles,
             positionMs = mc.currentPosition.coerceAtLeast(0), durationMs = mc.duration.coerceAtLeast(0),
             speed = mc.playbackParameters.speed,
+            sleepLeftMs = mc.sessionExtras.getLong("sleepLeft", 0),
+            chapters = chapters, bookPositionMs = bookPos(mc), bookDurationMs = bookDur(mc),
         )
     }
+
+    private fun priorMs(idx: Int): Long? =
+        if (idx == 0) 0 else trackDurs.take(idx).takeIf { it.size == idx && it.all { d -> d > 0 } }?.sum()
+    private fun bookPos(mc: MediaController) = (priorMs(mc.currentMediaItemIndex) ?: 0) + mc.currentPosition.coerceAtLeast(0)
+    private fun bookDur(mc: MediaController): Long =
+        if (trackDurs.size > 1 && trackDurs.all { it > 0 }) trackDurs.sum() else mc.duration.coerceAtLeast(0)
 
     /** Loads a saved book at its saved position. [play] false = ready but paused. */
     suspend fun open(id: String, play: Boolean, startTrack: Int? = null, startMs: Long? = null) {
@@ -76,6 +98,8 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
         val idx = startTrack ?: saved?.trackIndex?.takeIf { !saved.finished } ?: 0
         val pos = startMs ?: saved?.positionMs?.takeIf { !saved.finished } ?: 0
         bookId = id; meta = Triple(book.title, book.author, book.coverUrl); titles = tracks.map { it.title }
+        trackDurs = tracks.map { it.durationMs }
+        chapters = withContext(Dispatchers.IO) { loadChapters(tracks.map { it.localPath }, trackDurs) }
         val items = tracks.map { t ->
             val uri = t.localPath?.takeIf { File(it).exists() }?.let { Uri.fromFile(File(it)) } ?: Uri.parse(t.remoteUrl)
             MediaItem.Builder().setMediaId("$id#${t.idx}").setUri(uri)
@@ -91,6 +115,18 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
         c.settings.lastBookId = id
     }
 
+    /** Embedded M4B chapters (one local file) or a CUE sheet next to local MP3s. Never throws; empty if none. */
+    private fun loadChapters(paths: List<String?>, durs: List<Long>): List<Chapter> = runCatching {
+        val files = paths.map { it?.let(::File)?.takeIf { f -> f.exists() } }
+        if (files.any { it == null }) return@runCatching emptyList<Chapter>()
+        if (files.size == 1) {
+            val ch = java.io.RandomAccessFile(files[0]!!, "r").use { M4bChapterParser.parse(FileSource(it)) }
+            if (ch.size > 1) return@runCatching ch
+        }
+        val cue = files[0]!!.parentFile?.listFiles { f -> f.extension.equals("cue", true) }?.firstOrNull()
+        if (cue != null) M4bChapterParser.parseCue(cue.readText(), durs) else emptyList()
+    }.getOrDefault(emptyList())
+
     /** Cover found after the book was already opened. */
     fun updateCover(id: String, url: String?) { if (bookId == id) meta = meta.copy(third = url) }
 
@@ -102,9 +138,29 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
     }
 
     fun toggle() = withController { if (it.isPlaying) it.pause() else it.play() }
-    fun seekTo(ms: Long) = withController { it.seekTo(ms) }
+    private fun key(idx: Int, ms: Long) = (idx.toLong() shl 40) or ms
+    /** User-driven seek: remembers where we were so Undo Jump can return. */
+    private fun jump(mc: MediaController, idx: Int, ms: Long) {
+        if (undo.onSeek(key(mc.currentMediaItemIndex, mc.currentPosition.coerceAtLeast(0)), key(idx, ms))) {
+            _ui.value = _ui.value.copy(undoVisible = true)
+            undoHide?.cancel()
+            undoHide = scope.launch { delay(8_000); _ui.value = _ui.value.copy(undoVisible = false) }
+        }
+        mc.seekTo(idx, ms)
+    }
+    fun undoJump() = withController { mc ->
+        undo.undo()?.let { mc.seekTo((it shr 40).toInt(), it and ((1L shl 40) - 1)) }
+        _ui.value = _ui.value.copy(undoVisible = false)
+    }
+    fun seekTo(ms: Long) = withController { jump(it, it.currentMediaItemIndex, ms) }
+    /** Seek on the whole-book timeline (used by chapters and the whole-book scrubber). */
+    fun seekBook(ms: Long) = withController { mc ->
+        var rem = ms; var i = 0
+        while (i < trackDurs.lastIndex && trackDurs[i] > 0 && rem >= trackDurs[i]) { rem -= trackDurs[i]; i++ }
+        jump(mc, i, rem)
+    }
     fun skip(deltaMs: Long) = withController { it.seekTo((it.currentPosition + deltaMs).coerceAtLeast(0)) }
-    fun selectTrack(i: Int) = withController { it.seekTo(i, 0) }
+    fun selectTrack(i: Int) = withController { jump(it, i, 0) }
     fun setSpeed(s: Float) {
         val v = (Math.round(s * 10) / 10f).coerceIn(0.5f, 3.5f)
         c.settings.speed = v
@@ -117,6 +173,9 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
         withController { it.sendCustomCommand(DSP_CMD, android.os.Bundle().apply { putBoolean("on", on) }) }
     }
 
+    fun setSleep(minutes: Int) =
+        withController { it.sendCustomCommand(SLEEP_CMD, android.os.Bundle().apply { putInt("min", minutes) }) }
+
     fun setSkipSilence(on: Boolean) {
         c.settings.skipSilence = on
         _ui.value = _ui.value.copy(skipSilence = on)
@@ -125,6 +184,7 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
 
     companion object {
         val SILENCE_CMD = androidx.media3.session.SessionCommand("torio.silence", android.os.Bundle.EMPTY)
+        val SLEEP_CMD = androidx.media3.session.SessionCommand("torio.sleep", android.os.Bundle.EMPTY)
         val DSP_CMD = androidx.media3.session.SessionCommand("torio.dsp", android.os.Bundle.EMPTY)
     }
 }

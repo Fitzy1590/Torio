@@ -5,8 +5,8 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 - [x] Option A: Full Native Torio Engine (v0.1-0.3)
 - [ ] Option B: Basic Audio Player Wrapper
 
-## Phase 2 vote (awaiting user, see VOTING_CARD.html)
-- [ ] Option A: Incremental Spec-Kit upgrade (chapters, spoken-word DSP, Undo Jump, Audiobookshelf sync)
+## Phase 2 vote (Option A chosen)
+- [x] Option A: Incremental Spec-Kit upgrade (chapters, spoken-word DSP, Undo Jump, Audiobookshelf sync)
 - [ ] Option B: Basic ExoPlayer setup only
 
 ## Phase 2 user stories and acceptance criteria (draft, applies if Option A wins)
@@ -30,6 +30,5 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 - Given server and device disagree, When opening a book, Then the newest update wins.
 
 ## Open decisions
-- ABS sync transport: REST session sync (documented) vs WebSocket heartbeat (requested). Needs your call.
-- "Encrypted Room" needs SQLCipher (new dependency, APK size +~7 MB). Needs your call.
+- Decided by default (user did not answer): ABS sync uses REST `/api/me/progress`, not a WebSocket. Encrypted Room (SQLCipher) deferred. Revisit on request.
 - New code uses packages `audio/` and `sync/` as requested; existing code lives in `player/`.

@@ -1,0 +1,85 @@
+package com.fitzy.torio.sync
+
+import com.fitzy.torio.data.*
+import com.fitzy.torio.net.AudiobookshelfClient
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.*
+
+object AbsMerge {
+    /** Maps a whole-book position onto (track index, position in track); null if any track length is unknown. */
+    fun locate(durs: List<Long>, absMs: Long): Pair<Int, Long>? {
+        if (durs.isEmpty() || durs.any { it <= 0 }) return null
+        var rem = absMs.coerceAtLeast(0)
+        for ((i, d) in durs.withIndex()) { if (rem < d || i == durs.lastIndex) return i to rem.coerceAtMost(d); rem -= d }
+        return null
+    }
+    /** Newest update wins; on a tie the further position wins. */
+    fun remoteWins(localUpdated: Long, localPos: Long, remoteUpdated: Long, remotePos: Long) =
+        remoteUpdated > localUpdated || (remoteUpdated == localUpdated && remotePos > localPos)
+}
+
+/**
+ * Two-way progress sync with Audiobookshelf, layered over the local SyncRepository (Room stays the source of truth, so
+ * listening works offline). A 15 s heartbeat pushes changed progress over REST; failures stay queued and retry.
+ * Pull happens when a book is opened (progressFor). Inactive until server URL + token are set in Settings.
+ */
+class AudiobookshelfSyncManager(
+    private val local: SyncRepository, private val books: BookDao, private val client: AudiobookshelfClient,
+    private val settings: Settings, scope: CoroutineScope,
+) : SyncRepository by local {
+    private val dirty = ConcurrentHashMap<String, ProgressEntity>()
+    private val noMatch = ConcurrentHashMap.newKeySet<String>()
+
+    init {
+        scope.launch {
+            while (isActive) {
+                runCatching { flush() }
+                delay(15_000)
+            }
+        }
+    }
+
+    override suspend fun saveProgress(p: ProgressEntity) {
+        local.saveProgress(p)
+        if (client.configured()) dirty[p.bookId] = p
+    }
+
+    override suspend fun progressFor(bookId: String): ProgressEntity? {
+        val l = local.progressFor(bookId)
+        if (!client.configured()) return l
+        return runCatching { withTimeout(4_000) { pull(bookId, l) } }.getOrDefault(l)
+    }
+
+    private suspend fun itemFor(bookId: String): String? = withContext(Dispatchers.IO) {
+        settings.absItem(bookId) ?: run {
+            if (bookId in noMatch) return@run null
+            val title = books.book(bookId)?.title ?: return@run null
+            client.findItem(title)?.also { settings.setAbsItem(bookId, it) } ?: run { noMatch += bookId; null }
+        }
+    }
+
+    private suspend fun pull(bookId: String, l: ProgressEntity?): ProgressEntity? = withContext(Dispatchers.IO) {
+        val item = itemFor(bookId) ?: return@withContext l
+        val r = client.progress(item) ?: return@withContext l
+        val ms = (r.currentSec * 1000).toLong()
+        if (l != null && !AbsMerge.remoteWins(l.updatedAt, l.totalPositionMs, r.lastUpdateMs, ms)) return@withContext l
+        val tracks = books.tracks(bookId)
+        val (idx, pos) = AbsMerge.locate(tracks.map { it.durationMs }, ms) ?: return@withContext l
+        val total = tracks.sumOf { it.durationMs }
+        local.applyRemote(ProgressEntity(bookId, idx, pos, ms, total, if (total > 0) (ms * 100 / total).toInt().coerceIn(0, 100) else 0, r.finished, r.lastUpdateMs, "abs"))
+        local.progressFor(bookId)
+    }
+
+    private suspend fun flush() {
+        if (!client.configured()) return
+        if (dirty.isEmpty()) local.pendingChanges(settings.absLastSync).forEach { dirty.putIfAbsent(it.bookId, it) }
+        for ((id, p) in dirty.entries.toList()) {
+            if (p.deviceId == "abs") { dirty.remove(id, p); continue }
+            val item = if (p.totalDurationMs > 0) itemFor(id) else null
+            if (item == null) { dirty.remove(id, p); continue }
+            withContext(Dispatchers.IO) { client.push(item, p.totalPositionMs / 1000.0, p.totalDurationMs / 1000.0, p.finished) }
+            dirty.remove(id, p)
+            if (p.updatedAt > settings.absLastSync) settings.absLastSync = p.updatedAt
+        }
+    }
+}

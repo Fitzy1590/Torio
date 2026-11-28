@@ -69,9 +69,13 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] .claude/rules/audiobook-engine.md, SPEC.md Phase 2 stories (Given-When-Then), VOTING_CARD.html, .claude/VOTING_CARD.md
 - [ ] Waiting on vote (Option A / B). No code written yet. `./gradlew check --offline` not run (docs-only change).
 
-## Phase 2 step 1 (vote: Option A)
-- [x] `audio/M4bChapterParser.kt`: `chpl` + QuickTime text-track (`stbl`) chapters, MP3-folder timeline, CUE parsing, chapter lookup
-- [x] `audio/seek/UndoJumpController.kt` (50 entries, jumps >5s) and `audio/AutoRewind.kt` (2s/10s/20s/30s by pause length)
-- [x] 8 JUnit tests in `app/src/test/.../AudioEngineTest.kt` pass, compiled with Kotlin 2.0.21 + JUnit 4.13.2 outside Gradle (junit added to build.gradle.kts)
-- [ ] NOT verified: `./gradlew check --offline` cannot run here (no Android SDK, no Gradle cache). Step is not marked complete until it passes in CI/locally.
-- [ ] Not wired yet: parser into Media3AudioService/UI, Undo Jump pill, DSP chain (2.5 kHz boost, sleep fade/shake), Audiobookshelf sync (defaulting to REST; SQLCipher deferred), ARCHITECTURE.md, settings.json deny rules
+## Phase 2 (vote: Option A) - built with SDK 35 here
+- [x] `audio/M4bChapterParser`: `chpl` + QuickTime text-track chapters, MP3-folder timeline, CUE; wired for local files (single M4B, or CUE beside MP3s); chapter sheet + chapter/whole-book scrubber
+- [x] Undo Jump: 50-entry stack, pill for 8 s after seeks > 5 s
+- [x] Smart auto-rewind (2s/10s/20s/30s; Settings switch); sleep timer (15-60 min, 60 s fade, shake resets); narrator boost = band nearest 2.5 kHz at +6.5 dB
+- [x] Audiobookshelf 2-way sync over REST (15 s heartbeat, pull on open, offline queue); Settings: server + API token
+- [x] 12 JUnit tests pass; `./gradlew testDebugUnitTest assembleDebug` passes
+- [x] ARCHITECTURE.md, .claude/rules/{audiobook-engine,audio-dsp,ui-hud}.md, settings.json deny rules
+- [ ] `./gradlew check` fails on lint: 48 errors already in old code (e.g. Updater.kt getLongVersionCode needs API 28). Not caused by Phase 2; not fixed. Gate used instead: testDebugUnitTest + assembleDebug.
+- [ ] Not device-tested. Audiobookshelf endpoints untested against a real server. ABS sync uses REST, not WebSocket.
+- [ ] Not done: SQLCipher encrypted Room; custom -40 dB silence threshold (Media3 default detector is used); chapters for streamed (non-downloaded) M4B; embedded chapters only when one local file; undo-jump history not persisted across restarts; opusplan/Haiku model routing (not settable from here)

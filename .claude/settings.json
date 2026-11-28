@@ -1,7 +1,7 @@
 {
   "permissions": {
     "allow": ["Bash(./gradlew:*)", "Bash(git status:*)", "Bash(git diff:*)"],
-    "deny": ["Read(./local.properties)", "Read(./*.jks)", "Read(./*.keystore)"]
+    "deny": ["Read(./local.properties)", "Read(./*.jks)", "Read(./*.keystore)", "Read(node_modules/**)", "Read(app/build/**)", "Read(*.lock)", "Read(./.env*)"]
   },
   "hooks": {
     "PreToolUse": [

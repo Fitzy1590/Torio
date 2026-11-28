@@ -13,6 +13,9 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.fitzy.torio.TorioApp
+import com.fitzy.torio.audio.AutoRewind
+import com.fitzy.torio.audio.dsp.ShakeDetector
+import com.fitzy.torio.audio.dsp.SleepTimer
 import com.fitzy.torio.data.ProgressEntity
 import com.fitzy.torio.net.TorBoxApiClient
 import kotlinx.coroutines.*
@@ -27,6 +30,37 @@ class Media3AudioService : MediaSessionService() {
     private val dsp = VoiceDspEnhancer()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var saver: Job? = null
+    private var pausedAt = 0L
+    private var sleep: SleepTimer? = null
+    private var sleepJob: Job? = null
+    private val shake = ShakeDetector()
+    private val shakeListener = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            val now = System.currentTimeMillis()
+            if (shake.onSample(e.values[0], e.values[1], e.values[2], now)) { sleep?.reset(now); player.volume = 1f }
+        }
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+    }
+
+    private fun setSleep(minutes: Int) {
+        sleepJob?.cancel()
+        val sm = getSystemService(android.hardware.SensorManager::class.java)
+        sm.unregisterListener(shakeListener); player.volume = 1f
+        session?.setSessionExtras(android.os.Bundle())
+        if (minutes <= 0) { sleep = null; return }
+        val dur = minutes * 60_000L
+        val t = SleepTimer(dur, deadlineMs = System.currentTimeMillis() + dur); sleep = t
+        sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)?.let { sm.registerListener(shakeListener, it, android.hardware.SensorManager.SENSOR_DELAY_UI) }
+        sleepJob = scope.launch {
+            while (isActive) {
+                val now = System.currentTimeMillis()
+                if (t.done(now)) { player.pause(); player.volume = 1f; sm.unregisterListener(shakeListener); sleep = null; session?.setSessionExtras(android.os.Bundle()); break }
+                player.volume = t.gain(now)
+                session?.setSessionExtras(android.os.Bundle().apply { putLong("sleepLeft", t.remainingMs(now)) })
+                delay(500)
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -58,12 +92,13 @@ class Media3AudioService : MediaSessionService() {
         player.setPlaybackParameters(PlaybackParameters(c.settings.speed, 1f))  // pitch stays 1 = pitch-preserved
         session = MediaSession.Builder(this, player).setCallback(object : MediaSession.Callback {
             override fun onConnect(s: MediaSession, ctl: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-                val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(PlayerConnection.DSP_CMD).add(PlayerConnection.SILENCE_CMD).build()
+                val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(PlayerConnection.DSP_CMD).add(PlayerConnection.SILENCE_CMD).add(PlayerConnection.SLEEP_CMD).build()
                 return MediaSession.ConnectionResult.accept(cmds, MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
             }
             override fun onCustomCommand(s: MediaSession, ctl: MediaSession.ControllerInfo, cmd: androidx.media3.session.SessionCommand, args: android.os.Bundle):
                 com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.SessionResult> {
                 if (cmd.customAction == "torio.dsp") dsp.setEnabled(args.getBoolean("on", true))
+                if (cmd.customAction == "torio.sleep") setSleep(args.getInt("min", 0))
                 if (cmd.customAction == "torio.silence") player.skipSilenceEnabled = args.getBoolean("on", false)
                 return com.google.common.util.concurrent.Futures.immediateFuture(androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS))
             }
@@ -71,6 +106,14 @@ class Media3AudioService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) = dsp.attach(audioSessionId, c.settings.dspOn)
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady) { pausedAt = System.currentTimeMillis(); return }
+                if (pausedAt > 0 && c.settings.autoRewind) {
+                    val back = AutoRewind.resumePosition(player.currentPosition, System.currentTimeMillis() - pausedAt, 0)
+                    if (back < player.currentPosition) player.seekTo(back)
+                }
+                pausedAt = 0
+            }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) startSaver() else { saver?.cancel(); scope.launch { saveNow() } }
             }
@@ -120,6 +163,7 @@ class Media3AudioService : MediaSessionService() {
 
     override fun onDestroy() {
         runBlocking { withTimeoutOrNull(500) { saveNow() } }
+        sleepJob?.cancel(); getSystemService(android.hardware.SensorManager::class.java).unregisterListener(shakeListener)
         scope.cancel(); dsp.release()
         session?.release(); player.release(); session = null
         super.onDestroy()

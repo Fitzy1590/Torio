@@ -187,7 +187,10 @@ private fun PlayerScreen(vm: TorioViewModel) {
     val p by vm.player.ui.collectAsStateWithLifecycle()
     var drawer by remember { mutableStateOf(false) }
     var drag by remember { mutableStateOf<Float?>(null) }
+    var whole by remember { mutableStateOf(false) }
+    var sleepMenu by remember { mutableStateOf(false) }
     if (p.bookId == null) { Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Pick a book from Search or Library") }; return }
+    val ci = com.fitzy.torio.audio.M4bChapterParser.indexAt(p.chapters, p.bookPositionMs)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
             Surface(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = false).clip(RoundedCornerShape(20.dp)), tonalElevation = 4.dp) {
@@ -197,12 +200,21 @@ private fun PlayerScreen(vm: TorioViewModel) {
         }
         Text(p.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
         p.trackTitles.getOrNull(p.trackIndex)?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        val max = p.durationMs.coerceAtLeast(1).toFloat()
-        Slider(drag ?: p.positionMs.toFloat(), { drag = it }, valueRange = 0f..max,
-            onValueChangeFinished = { drag?.let { vm.player.seekTo(it.toLong()) }; drag = null }, modifier = Modifier.padding(top = 12.dp))
+        // Chapter view: embedded chapter if any, else the current file. Whole-book view: the full timeline.
+        val embedded = !whole && ci >= 0
+        val lo = if (embedded) p.chapters[ci].startMs else 0L
+        val hi = if (embedded) (p.chapters.getOrNull(ci + 1)?.startMs ?: p.bookDurationMs) else if (whole) p.bookDurationMs else p.durationMs
+        val cur = if (embedded) p.bookPositionMs else if (whole) p.bookPositionMs else p.positionMs
+        val max = (hi - lo).coerceAtLeast(1).toFloat()
+        Slider(drag ?: (cur - lo).toFloat().coerceIn(0f, max), { drag = it }, valueRange = 0f..max,
+            onValueChangeFinished = { drag?.let { d -> if (embedded || whole) vm.player.seekBook(lo + d.toLong()) else vm.player.seekTo(d.toLong()) }; drag = null }, modifier = Modifier.padding(top = 12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(fmt((drag ?: p.positionMs.toFloat()).toLong())); Text(fmt(p.durationMs))
+            Text(fmt((drag ?: (cur - lo).toFloat()).toLong())); Text(fmt(hi - lo))
         }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (whole) "Whole book" else "Chapter", Modifier.weight(1f)); Switch(whole, { whole = it; drag = null })
+        }
+        if (p.undoVisible) FilledTonalButton({ vm.player.undoJump() }, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Undo, null); Text(" Undo jump") }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconButton({ vm.player.skip(-30_000) }) { Icon(Icons.Default.Replay30, "Back 30 seconds", Modifier.size(36.dp)) }
             FilledIconButton({ vm.player.toggle() }, Modifier.size(72.dp)) {
@@ -222,10 +234,27 @@ private fun PlayerScreen(vm: TorioViewModel) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Skip silence", Modifier.weight(1f)); Switch(p.skipSilence, { vm.player.setSkipSilence(it) })
         }
-        OutlinedButton({ drawer = true }) { Icon(Icons.Default.List, null); Text(" Chapters (${p.trackTitles.size})") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({ drawer = true }) { Icon(Icons.Default.List, null); Text(" Chapters (${if (p.chapters.isNotEmpty()) p.chapters.size else p.trackTitles.size})") }
+            Box {
+                OutlinedButton({ sleepMenu = true }) {
+                    Icon(Icons.Default.Bedtime, null); Text(if (p.sleepLeftMs > 0) " ${p.sleepLeftMs / 60_000 + 1} min" else " Sleep")
+                }
+                DropdownMenu(sleepMenu, { sleepMenu = false }) {
+                    listOf(0 to "Off", 15 to "15 min", 30 to "30 min", 45 to "45 min", 60 to "60 min").forEach { (m, l) ->
+                        DropdownMenuItem({ Text(l) }, { vm.player.setSleep(m); sleepMenu = false })
+                    }
+                }
+            }
+        }
     }
     if (drawer) ModalBottomSheet({ drawer = false }) {
-        LazyColumn { itemsIndexed(p.trackTitles) { i, t ->
+        if (p.chapters.isNotEmpty()) LazyColumn { itemsIndexed(p.chapters) { i, c ->
+            ListItem({ Text(c.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, Modifier.clickableNoRipple { vm.player.seekBook(c.startMs); drawer = false },
+                supportingContent = { Text(fmt(c.startMs)) },
+                leadingContent = { if (i == ci) Icon(Icons.Default.PlayArrow, "Playing") })
+        } }
+        else LazyColumn { itemsIndexed(p.trackTitles) { i, t ->
             ListItem({ Text(t, maxLines = 1, overflow = TextOverflow.Ellipsis) }, Modifier.clickableNoRipple { vm.player.selectTrack(i); drawer = false },
                 leadingContent = { if (i == p.trackIndex) Icon(Icons.Default.PlayArrow, "Playing") })
         } }
@@ -241,15 +270,24 @@ private fun SettingsScreen(vm: TorioViewModel) {
     var abb by remember { mutableStateOf(s.abbUrl) }
     var auto by remember { mutableStateOf(s.autoResume) }
     var autoUpd by remember { mutableStateOf(s.autoUpdate) }
+    var absUrl by remember { mutableStateOf(s.absUrl) }
+    var absTok by remember { mutableStateOf(s.absToken) }
+    var rewind by remember { mutableStateOf(s.autoRewind) }
     val upd by vm.update.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(key, { key = it; s.torboxKey = it }, label = { Text("TorBox API key") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+        OutlinedTextField(absUrl, { absUrl = it; s.absUrl = it }, label = { Text("Audiobookshelf server (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(absTok, { absTok = it; s.absToken = it }, label = { Text("Audiobookshelf API token") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
         OutlinedTextField(abb, { abb = it; s.abbUrl = it }, label = { Text("AudiobookBay address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Auto-resume on launch", Modifier.weight(1f)); Switch(auto, { auto = it; s.autoResume = it })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Smart auto-rewind on resume", Modifier.weight(1f)); Switch(rewind, { rewind = it; s.autoRewind = it })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Auto-update on launch", Modifier.weight(1f)); Switch(autoUpd, { autoUpd = it; s.autoUpdate = it })

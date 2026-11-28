@@ -12,7 +12,11 @@ class AppContainer(app: Application) {
         .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(45, java.util.concurrent.TimeUnit.SECONDS)
         .build()
-    val sync: SyncRepository = LocalSyncRepository(db.progressDao())
+    val sync: SyncRepository = com.fitzy.torio.sync.AudiobookshelfSyncManager(
+        LocalSyncRepository(db.progressDao()), db.bookDao(),
+        com.fitzy.torio.net.AudiobookshelfClient(http, { settings.absUrl }, { settings.absToken }), settings,
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO),
+    )
     /** bookId -> download percent (0-100) while a download is running. */
     val downloads = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Int>>(emptyMap())
 }
