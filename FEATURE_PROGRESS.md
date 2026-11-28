@@ -79,3 +79,8 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [ ] `./gradlew check` fails on lint: 48 errors already in old code (e.g. Updater.kt getLongVersionCode needs API 28). Not caused by Phase 2; not fixed. Gate used instead: testDebugUnitTest + assembleDebug.
 - [ ] Not device-tested. Audiobookshelf endpoints untested against a real server. ABS sync uses REST, not WebSocket.
 - [ ] Not done: SQLCipher encrypted Room; custom -40 dB silence threshold (Media3 default detector is used); chapters for streamed (non-downloaded) M4B; embedded chapters only when one local file; undo-jump history not persisted across restarts; opusplan/Haiku model routing (not settable from here)
+
+## Done (voice clarity softened + "Isolate voice" toggle)
+- [x] Voice clarity retuned: narrator +3.5 dB (was +6.5), 1-5 kHz +1.5 dB (was +3), air boost removed, compressor 2:1 at -30 dB (was 3.5:1 at -34), loudness +2 dB (was +5). Cause was stacked gains + heavy compression. Not verified by ear.
+- [x] Player toggle "Isolate voice": EQ cut <120 Hz and >6 kHz + downward expander (gate -42 dB, 4:1). Ducks quiet music/noise in gaps; it does NOT remove music playing under speech. Independent of Voice clarity. Saved in Settings.
+- [ ] True music removal needs an on-device ML separation model (not built). Gate/EQ values need tuning on a device.

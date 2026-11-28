@@ -7,7 +7,7 @@ import android.os.Build
 
 /**
  * Voice clarity chain on the player's audio session: presence EQ (cut rumble, lift 1-4 kHz),
- * compression to even out quiet narrators, and a small loudness lift.
+ * gentle compression, a small loudness lift; plus an optional "isolate voice" mode (EQ + expander).
  * Follows RootlessJamesDSP-style parametric EQ + compressor ideas using stock AudioEffect APIs.
  */
 class VoiceDspEnhancer {
@@ -15,6 +15,8 @@ class VoiceDspEnhancer {
     private var loud: LoudnessEnhancer? = null
     private var dyn: DynamicsProcessing? = null
     private var session = 0
+    private var clarity = false
+    var isolateOn = false
 
     fun attach(audioSessionId: Int, enabled: Boolean) {
         if (audioSessionId == 0) return
@@ -25,32 +27,51 @@ class VoiceDspEnhancer {
         setEnabled(enabled)
     }
 
-    fun setEnabled(on: Boolean) {
-        runCatching {
-            eq?.let { e ->
-                if (on) applyVoiceCurve(e)
-                e.enabled = on
-            }
-            loud?.apply { setTargetGain(if (on) 500 else 0); enabled = on }
-            dyn?.enabled = on
-        }
+    fun setEnabled(on: Boolean) { clarity = on; apply() }
+    fun setIsolate(on: Boolean) { isolateOn = on; apply() }
+
+    private fun apply() {
+        val fx = clarity || isolateOn
+        runCatching { eq?.let { e -> if (fx) applyCurve(e); e.enabled = fx } }
+        runCatching { loud?.apply { setTargetGain(if (clarity) 200 else 0); enabled = clarity } }
+        runCatching { dyn?.let { d -> tuneDynamics(d); d.enabled = fx } }
     }
 
-    private fun applyVoiceCurve(e: Equalizer) {
+    private fun applyCurve(e: Equalizer) {
         val range = e.bandLevelRange
         val lo = range[0]; val hi = range[1]
         val narrator = (0 until e.numberOfBands).minByOrNull { Math.abs(e.getCenterFreq(it.toShort()) / 1000 - 2500) }
         for (b in 0 until e.numberOfBands) {
             val hz = e.getCenterFreq(b.toShort()) / 1000
-            val gain = when {
-                b == narrator -> 650     // narrator boost: band nearest 2.5 kHz, +6.5 dB
-                hz < 90 -> -800          // rumble
-                hz < 250 -> -300         // mud
-                hz in 1000..5000 -> 300  // intelligibility / consonant clarity
-                hz > 8000 -> 100         // air
+            var gain = 0
+            if (clarity) gain += when {
+                b == narrator -> 350     // narrator boost: band nearest 2.5 kHz, +3.5 dB (gentle; +6.5 sounded harsh)
+                hz < 90 -> -500          // rumble
+                hz < 250 -> -200         // mud
+                hz in 1000..5000 -> 150  // intelligibility
+                else -> 0
+            }
+            if (isolateOn) gain += when {   // music lives below the voice band and in the top octaves
+                hz < 120 -> -600
+                hz > 6000 -> -600
                 else -> 0
             }
             e.setBandLevel(b.toShort(), gain.coerceIn(lo.toInt(), hi.toInt()).toShort())
+        }
+    }
+
+    /** Clarity = gentle 2:1 compression. Isolate = downward expander that ducks quiet background music/noise. */
+    private fun tuneDynamics(d: DynamicsProcessing) {
+        for (ch in 0 until 2) {
+            val band = d.getMbcByChannelIndex(ch).getBand(0)
+            band.isEnabled = true
+            band.cutoffFrequency = 20000f
+            band.attackTime = 20f; band.releaseTime = 250f; band.kneeWidth = 6f
+            if (clarity) { band.ratio = 2f; band.threshold = -30f; band.postGain = 2f }
+            else { band.ratio = 1f; band.threshold = 0f; band.postGain = 0f }
+            if (isolateOn) { band.noiseGateThreshold = -42f; band.expanderRatio = 4f }
+            else { band.noiseGateThreshold = -90f; band.expanderRatio = 1f }
+            d.setMbcBandByChannelIndex(ch, 0, band)
         }
     }
 
@@ -60,15 +81,6 @@ class VoiceDspEnhancer {
         ).build()
         val d = DynamicsProcessing(0, session, cfg)
         for (ch in 0 until 2) {
-            d.getMbcByChannelIndex(ch).let { mbc ->
-                val band = mbc.getBand(0)
-                band.isEnabled = true
-                band.cutoffFrequency = 20000f
-                band.attackTime = 20f; band.releaseTime = 250f
-                band.ratio = 3.5f; band.threshold = -34f; band.kneeWidth = 6f
-                band.postGain = 5f   // make up for the squeezed peaks
-                d.setMbcBandByChannelIndex(ch, 0, band)
-            }
             d.getLimiterByChannelIndex(ch).let { lim ->
                 lim.isEnabled = true; lim.threshold = -2f; lim.ratio = 10f
                 lim.attackTime = 1f; lim.releaseTime = 60f
