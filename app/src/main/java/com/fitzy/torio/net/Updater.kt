@@ -19,7 +19,7 @@ data class UpdateInfo(val build: Int, val apkUrl: String, val pageUrl: String)
 /** Checks the latest GitHub release (tag build-N) against this app's versionCode. */
 object Updater {
     fun currentBuild(ctx: Context): Int =
-        ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode.toInt()
+        androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0)).toInt()
 
     /** Returns the newest published (non-pre-release) build that has an APK, or null if none. Throws on network errors. */
     suspend fun latest(http: OkHttpClient): UpdateInfo? = withContext(Dispatchers.IO) {

@@ -34,7 +34,7 @@ class VoiceDspEnhancer {
         val fx = clarity || isolateOn
         runCatching { eq?.let { e -> if (fx) applyCurve(e); e.enabled = fx } }
         runCatching { loud?.apply { setTargetGain(if (clarity) 200 else 0); enabled = clarity } }
-        runCatching { dyn?.let { d -> tuneDynamics(d); d.enabled = fx } }
+        runCatching { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) dyn?.let { d -> tuneDynamics(d); d.enabled = fx } }
     }
 
     private fun applyCurve(e: Equalizer) {
@@ -61,6 +61,7 @@ class VoiceDspEnhancer {
     }
 
     /** Clarity = gentle 2:1 compression. Isolate = downward expander that ducks quiet background music/noise. */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.P)
     private fun tuneDynamics(d: DynamicsProcessing) {
         for (ch in 0 until 2) {
             val band = d.getMbcByChannelIndex(ch).getBand(0)
@@ -75,6 +76,7 @@ class VoiceDspEnhancer {
         }
     }
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.P)
     private fun buildDynamics(session: Int): DynamicsProcessing {
         val cfg = DynamicsProcessing.Config.Builder(
             DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, false, 0, true, 1, false, 0, true,

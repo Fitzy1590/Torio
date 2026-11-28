@@ -1,13 +1,40 @@
 {
   "permissions": {
-    "allow": ["Bash(./gradlew:*)", "Bash(git status:*)", "Bash(git diff:*)"],
-    "deny": ["Read(./local.properties)", "Read(./*.jks)", "Read(./*.keystore)", "Read(node_modules/**)", "Read(app/build/**)", "Read(*.lock)", "Read(./.env*)"]
+    "allow": [
+      "Bash(./gradlew:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)"
+    ],
+    "deny": [
+      "Read(./local.properties)",
+      "Read(./*.jks)",
+      "Read(./*.keystore)",
+      "Read(node_modules/**)",
+      "Read(app/build/**)",
+      "Read(*.lock)",
+      "Read(./.env*)"
+    ]
   },
   "hooks": {
     "PreToolUse": [
       {
         "matcher": "Edit|Write",
-        "hooks": [{ "type": "command", "command": "case \"$CLAUDE_FILE_PATH\" in *local.properties|*.jks|*.keystore) echo 'blocked: secrets file' >&2; exit 2;; esac" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "case \"$CLAUDE_FILE_PATH\" in *local.properties|*.jks|*.keystore) echo 'blocked: secrets file' >&2; exit 2;; esac"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"${CLAUDE_PROJECT_DIR:-.}\" && export ANDROID_HOME=\"${ANDROID_HOME:-/opt/android}\" && ./gradlew check --offline -q > .claude/.check.log 2>&1 || { head -50 .claude/.check.log >&2; exit 2; }"
+          }
+        ]
       }
     ]
   }

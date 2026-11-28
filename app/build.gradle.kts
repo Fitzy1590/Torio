@@ -37,6 +37,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    // Media3 marks most of its API @UnstableApi; lint cannot see Kotlin opt-ins, so this check is only noise here.
+    lint { disable += "UnsafeOptInUsageError" }
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }

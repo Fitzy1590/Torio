@@ -100,3 +100,7 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] `audio/dsp/StudioVoiceChain` (pure Kotlin float): 4th-order 80 Hz HPF, 180 Hz warmth +2 dB (static), 5-8 kHz de-esser with 1 ms lookahead, 255-tap linear-phase 2.5 kHz FIR (+6.5 dB), soft limiter. 8 JUnit tests on gain, de-essing, no clipping, FIR symmetry.
 - [x] `StudioAudioDSPChain` Media3 AudioProcessor + float AudioSink, behind Settings switch "Studio voice chain" (default OFF; applies after app restart). Latency about 130 samples (2.7 ms) at 48 kHz.
 - [ ] Not done: 48 kHz resample (the sink resamples to the device rate), +12 dB range, dynamic fundamental tracking, 5-band dynamic EQ, native DeepFilterNet3 (no NDK/model), collapsible result groups, badge colours, Stop hook
+
+## Lint fixed; Stop hook on
+- [x] `./gradlew check --offline` passes (was 81 lint errors). DynamicsProcessing code marked `@RequiresApi(28)` + SDK guard; Updater uses `PackageInfoCompat`; lint check `UnsafeOptInUsageError` disabled in `app/build.gradle.kts` (Media3 @UnstableApi opt-ins in Kotlin are invisible to lint).
+- [x] `.claude/settings.json` Stop hook runs `./gradlew check --offline`; on failure it prints the first 50 lines and exits 2 (the original `| head || exit 2` never fails, since the pipe returns head's status).

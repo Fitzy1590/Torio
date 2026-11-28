@@ -8,3 +8,4 @@ local.properties
 *.keystore
 
 !app/torio-update.keystore
+.claude/.check.log
