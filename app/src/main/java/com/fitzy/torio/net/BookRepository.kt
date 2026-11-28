@@ -19,9 +19,10 @@ class BookRepository(private val c: AppContainer) {
         errors += pairs.flatMap { it.second }.distinct()
         val cached = runCatching { torbox.cachedHashes(found.mapNotNull { it.hash }.distinct()) }
             .getOrElse { errors += "TorBox cache check: ${it.message}"; emptySet() }
+        val fla = runCatching { com.fitzy.torio.search.FullLengthAudiobooksScraper(c.http).search(q) }.getOrElse { errors += "Full Length Audiobooks: ${it.message}"; emptyList() }
         val mine = cloud.mapNotNull { it.hash }.toSet()
         val fresh = found.filter { it.hash !in mine }.map { if (it.hash in cached) it.copy(cached = true) else it }
-        val all = (cloud + fresh).filter { it.sizeBytes == 0L || it.sizeBytes > 5L shl 20 }
+        val all = (cloud + fresh + fla).filter { it.sizeBytes == 0L || it.sizeBytes > 5L shl 20 }
         return com.fitzy.torio.search.SearchRanker.rank(all, q).flatMap { listOf(it.best) + it.alternates } to errors
     }
 
@@ -30,6 +31,7 @@ class BookRepository(private val c: AppContainer) {
         val dao = c.db.bookDao()
         val id = s.hash ?: s.id
         val tracks: List<TrackEntity> = when {
+            s.parts.size > 1 -> s.parts.mapIndexed { i, u -> TrackEntity(id, i, "Part ${i + 1}", u) }
             s.directUrl != null -> listOf(TrackEntity(id, 0, s.title, s.directUrl))
             else -> {
                 val t = torbox.ensureInAccount(s.hash!!, s.title, s.usenet, s.nzbUrl, s.torboxId)

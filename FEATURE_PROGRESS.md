@@ -94,3 +94,9 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] `search/SearchRanker` 0-100 (cache 35, M4B 25, metadata+duration 20, bitrate 10, seeders/direct 10), dedupe by hash, group same-title releases; 6 JUnit tests; wired into `BookRepository.search` (3 parallel queries: q, "q Unabridged", ASIN/ISBN only when q is one). `testDebugUnitTest assembleDebug` passes.
 - [ ] Not done: collapsible group UI (groups are flattened best-first), FullLengthAudiobooksScraper (Jsoup dep + selectors unverified), StudioAudioDSPChain float path, native DeepFilterNet3 JNI (no NDK in this sandbox, no model file), ABS WebSocket/SQLCipher (defaults kept: REST, plain Room), Stop hook (old lint errors)
 - Duration match uses size/bitrate estimate; M4B-with-chapters is proxied by codec == M4B (no file count in SourceResult).
+
+## Phase 3 step 2 (built with SDK 35; tests pass; NOT device-tested)
+- [x] `search/FullLengthAudiobooksScraper` (Jsoup 1.18.1): search page -> up to 5 post pages -> MP3/M4B links, author/narrator, cover; new `Provider.FULL_LENGTH`, `SourceResult.parts` (multi-file direct streams become tracks). Errors show as a source error. Selectors are GUESSES and tests use SYNTHETIC HTML: the site is blocked from this sandbox.
+- [x] `audio/dsp/StudioVoiceChain` (pure Kotlin float): 4th-order 80 Hz HPF, 180 Hz warmth +2 dB (static), 5-8 kHz de-esser with 1 ms lookahead, 255-tap linear-phase 2.5 kHz FIR (+6.5 dB), soft limiter. 8 JUnit tests on gain, de-essing, no clipping, FIR symmetry.
+- [x] `StudioAudioDSPChain` Media3 AudioProcessor + float AudioSink, behind Settings switch "Studio voice chain" (default OFF; applies after app restart). Latency about 130 samples (2.7 ms) at 48 kHz.
+- [ ] Not done: 48 kHz resample (the sink resamples to the device rate), +12 dB range, dynamic fundamental tracking, 5-band dynamic EQ, native DeepFilterNet3 (no NDK/model), collapsible result groups, badge colours, Stop hook
