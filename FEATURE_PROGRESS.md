@@ -68,3 +68,10 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Audited CLAUDE.md, SPEC.md, FEATURE_PROGRESS.md, app/build.gradle.kts
 - [x] .claude/rules/audiobook-engine.md, SPEC.md Phase 2 stories (Given-When-Then), VOTING_CARD.html, .claude/VOTING_CARD.md
 - [ ] Waiting on vote (Option A / B). No code written yet. `./gradlew check --offline` not run (docs-only change).
+
+## Phase 2 step 1 (vote: Option A)
+- [x] `audio/M4bChapterParser.kt`: `chpl` + QuickTime text-track (`stbl`) chapters, MP3-folder timeline, CUE parsing, chapter lookup
+- [x] `audio/seek/UndoJumpController.kt` (50 entries, jumps >5s) and `audio/AutoRewind.kt` (2s/10s/20s/30s by pause length)
+- [x] 8 JUnit tests in `app/src/test/.../AudioEngineTest.kt` pass, compiled with Kotlin 2.0.21 + JUnit 4.13.2 outside Gradle (junit added to build.gradle.kts)
+- [ ] NOT verified: `./gradlew check --offline` cannot run here (no Android SDK, no Gradle cache). Step is not marked complete until it passes in CI/locally.
+- [ ] Not wired yet: parser into Media3AudioService/UI, Undo Jump pill, DSP chain (2.5 kHz boost, sleep fade/shake), Audiobookshelf sync (defaulting to REST; SQLCipher deferred), ARCHITECTURE.md, settings.json deny rules
