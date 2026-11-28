@@ -89,3 +89,8 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Audited CLAUDE.md, SPEC.md, FEATURE_PROGRESS.md, ARCHITECTURE.md, app/build.gradle.kts
 - [x] Wrote .claude/rules/search-ranker.md; extended audio-dsp.md; SPEC.md US-5..US-9; ARCHITECTURE.md Phase 3 plan; VOTING_CARD.html and .claude/VOTING_CARD.md
 - [ ] Waiting on vote (A / B). No code written. Not done: Stop hook (`./gradlew check` fails on 48 old lint errors), model routing (opusplan/Haiku not settable from this session)
+
+## Phase 3 (vote: Option A) - step 1 done
+- [x] `search/SearchRanker` 0-100 (cache 35, M4B 25, metadata+duration 20, bitrate 10, seeders/direct 10), dedupe by hash, group same-title releases; 6 JUnit tests; wired into `BookRepository.search` (3 parallel queries: q, "q Unabridged", ASIN/ISBN only when q is one). `testDebugUnitTest assembleDebug` passes.
+- [ ] Not done: collapsible group UI (groups are flattened best-first), FullLengthAudiobooksScraper (Jsoup dep + selectors unverified), StudioAudioDSPChain float path, native DeepFilterNet3 JNI (no NDK in this sandbox, no model file), ABS WebSocket/SQLCipher (defaults kept: REST, plain Room), Stop hook (old lint errors)
+- Duration match uses size/bitrate estimate; M4B-with-chapters is proxied by codec == M4B (no file count in SourceResult).
