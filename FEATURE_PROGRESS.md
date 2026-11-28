@@ -63,3 +63,8 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Download notification shows a progress bar and percent; Library cards show "Downloading N%" with a progress bar while a download runs (state in `AppContainer.downloads`)
 - [x] Search results have an "Add to library" button: saves the book (adds it to TorBox) without streaming or downloading
 - [ ] Not built here (no Android SDK in this sandbox) and not device-tested; CI build will confirm
+
+## Phase 2 planning (Phase 1 of the upgrade request)
+- [x] Audited CLAUDE.md, SPEC.md, FEATURE_PROGRESS.md, app/build.gradle.kts
+- [x] .claude/rules/audiobook-engine.md, SPEC.md Phase 2 stories (Given-When-Then), VOTING_CARD.html, .claude/VOTING_CARD.md
+- [ ] Waiting on vote (Option A / B). No code written yet. `./gradlew check --offline` not run (docs-only change).
