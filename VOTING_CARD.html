@@ -20,13 +20,13 @@ li{margin:4px 0}
 .warn{border-left:3px solid var(--amb);padding:8px 12px;margin-top:16px;color:var(--text);background:#1b2540;border-radius:0 8px 8px 0;font-size:14px}
 </style></head><body><main>
 <h1>Torio Repository Update</h1>
-<div class="sub">com.fitzy.torio · Phase 2 vote</div>
+<div class="sub">com.fitzy.torio · Phase 3 vote</div>
 <label class="card"><div class="row"><input type="radio" name="v">
 <div><h2>Option A<span class="tag">RECOMMENDED</span></h2>
-<p>Incremental Spec-Kit architecture + M4B/MP3 chapter parser + spoken-word voice DSP + Undo Jump pill + Audiobookshelf sync + Gradle verification hooks.</p>
-<ul><li>M4B <code>chpl</code>/<code>stbl</code> chapters, MP3 folder + CUE timeline</li><li>2.5 kHz voice boost, skip silence, smart auto-rewind, 60s sleep fade</li><li>50-entry Undo Jump stack, chapter/whole-book scrubber</li><li>Audiobookshelf 15s sync, offline queue</li></ul>
-<p>Extends the existing codebase; existing config files are preserved.</p></div></div></label>
+<p>Ultimate Audiobook Suite: studio audio DSP, neural voice isolation, multi-source search with a 0-100 ranker, chapters, Undo Jump and Audiobookshelf sync.</p>
+<ul><li>32-bit float 48 kHz chain: 80 Hz high-pass, de-esser 5-8 kHz, chest warmth 120-250 Hz, linear-phase EQ with 2.5 kHz formant boost</li><li>DeepFilterNet3 (ONNX, native C++) with 50% Hann overlap-add</li><li>TorBox 3-query search + instant-cache check, Full Length Audiobooks scraper (Jsoup)</li><li>Ranker: cache 35, M4B chapters 25, metadata 20, bitrate 10, seeders 10</li><li>M4B chapters, 50-entry Undo Jump, Audiobookshelf 15 s sync, Gradle check hook</li></ul>
+<p>Extends the existing code; Phase 2 chapters, Undo Jump and REST sync are already built.</p></div></div></label>
 <label class="card"><div class="row"><input type="radio" name="v">
-<div><h2>Option B</h2><p>Basic ExoPlayer setup only. Note: Torio already has this, so B means no new features.</p></div></div></label>
-<div class="warn">Two decisions needed if you pick A: Audiobookshelf sync transport (REST session sync vs WebSocket) and whether "encrypted" Room means adding SQLCipher.</div>
+<div><h2>Option B</h2><p>Basic audio player view only. Torio already has this, so B means no new features.</p></div></div></label>
+<div class="warn">Risks if A: the &lt; 15 ms neural latency is unverified, NNAPI/Vulkan support varies by device, the scraper depends on a site layout, and <code>./gradlew check</code> currently fails on old lint errors. Open: WebSocket vs REST, SQLCipher.</div>
 </main></body></html>

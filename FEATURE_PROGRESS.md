@@ -84,3 +84,8 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Voice clarity retuned: narrator +3.5 dB (was +6.5), 1-5 kHz +1.5 dB (was +3), air boost removed, compressor 2:1 at -30 dB (was 3.5:1 at -34), loudness +2 dB (was +5). Cause was stacked gains + heavy compression. Not verified by ear.
 - [x] Player toggle "Isolate voice": EQ cut <120 Hz and >6 kHz + downward expander (gate -42 dB, 4:1). Ducks quiet music/noise in gaps; it does NOT remove music playing under speech. Independent of Voice clarity. Saved in Settings.
 - [ ] True music removal needs an on-device ML separation model (not built). Gate/EQ values need tuning on a device.
+
+## Phase 3 planning (Phase 1 of the Ultimate Suite request)
+- [x] Audited CLAUDE.md, SPEC.md, FEATURE_PROGRESS.md, ARCHITECTURE.md, app/build.gradle.kts
+- [x] Wrote .claude/rules/search-ranker.md; extended audio-dsp.md; SPEC.md US-5..US-9; ARCHITECTURE.md Phase 3 plan; VOTING_CARD.html and .claude/VOTING_CARD.md
+- [ ] Waiting on vote (A / B). No code written. Not done: Stop hook (`./gradlew check` fails on 48 old lint errors), model routing (opusplan/Haiku not settable from this session)

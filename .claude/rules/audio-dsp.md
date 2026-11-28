@@ -9,3 +9,11 @@ paths:
 - Isolate voice = EQ cut (<120 Hz, >6 kHz) + MBC downward expander (gate -42 dB, 4:1). It ducks quiet music/noise; it cannot separate music under speech (needs an ML model).
 - Skip silence uses ExoPlayer's `skipSilenceEnabled` (its detector threshold is fixed by Media3; custom -40 dB needs a custom `SilenceSkippingAudioProcessor`, not done).
 - Sleep timer: 60 s linear fade via `player.volume`, always restored to 1f on cancel/shake/finish. Pure maths lives in `audio/dsp/SleepTimer.kt` (unit-tested).
+
+## Studio DSP + neural isolation (Phase 3, planned; not built)
+- Float path: `ENCODING_PCM_FLOAT` end to end via a Media3 `AudioProcessor` chain (`audio/dsp/StudioAudioDSPChain.kt`); resample to 48 kHz once, at the head of the chain.
+- Chain order: high-pass 80 Hz -> neural isolator (optional) -> chest warmth 120-250 Hz -> de-esser 5-8 kHz (lookahead) -> linear-phase FIR EQ, 2.5 kHz formant +6.5..+12 dB -> limiter. Existing stock-effect path stays as the fallback when the float path is off or fails.
+- Native code (`app/src/main/cpp/voice_isolation_jni.cpp`): no allocation, locks or JNI callbacks on the audio thread; buffers preallocated in `init`; on any ONNX error pass audio through unchanged.
+- STFT: Hann window, 50% overlap, overlap-add with sqrt-Hann analysis/synthesis so the window sums to 1.
+- Latency budget is a target to be measured on device, not a fact: report algorithmic (frame) + inference ms in the diagnostic export.
+- Proof first: a failing C++/JVM test (OLA reconstruction error, phase continuity at frame joins) before any glitch fix.
