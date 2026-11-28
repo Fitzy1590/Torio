@@ -81,13 +81,17 @@ class Media3AudioService : MediaSessionService() {
             .setBackBuffer(60_000, true)
             .build()
 
-        val studio = c.settings.studioDsp
+        val studio = c.settings.studioDsp; val neural = c.settings.neuralIsolate; val floatPath = studio || neural
         val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean) =
-                if (!studio) super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
+                if (!floatPath) super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
                 else androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setEnableFloatOutput(true)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessors(arrayOf(com.fitzy.torio.audio.dsp.StudioAudioDSPChain())).build()
+                    .setAudioProcessors(listOfNotNull(
+                        com.fitzy.torio.audio.dsp.Resample48kProcessor(),
+                        if (neural) com.fitzy.torio.audio.dsp.NeuralVoiceIsolatorProcessor(applicationContext) else null,
+                        if (studio) com.fitzy.torio.audio.dsp.StudioAudioDSPChain() else null,
+                    ).toTypedArray()).build()
         }
         player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DataSource.Factory { resolving.createDataSource() }))

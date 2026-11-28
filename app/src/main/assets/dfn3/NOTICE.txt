@@ -1,0 +1,4 @@
+DeepFilterNet3 model weights (enc/erb_dec/df_dec) from https://github.com/Rikorose/DeepFilterNet,
+dual-licensed MIT OR Apache-2.0. The ONNX files here are modified: GRU initial states and causal
+convolution history are exposed as inputs (tools/dfn/make_stateful.py) so audio can be processed in blocks.
+ONNX Runtime (MIT) is bundled via com.microsoft.onnxruntime:onnxruntime-android.

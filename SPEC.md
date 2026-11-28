@@ -47,7 +47,7 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 ### US-6 Neural voice isolation
 - Given Isolate voice (neural) is on, When music plays under speech, Then the music is reduced and speech stays intelligible (measured on a fixture clip).
 - Given 50% Hann overlap-add, When the model is bypassed, Then output equals input within -90 dB (no flanging).
-- Given a target device, When running, Then frame + inference latency is shown in diagnostics; target < 15 ms is reported pass/fail, not assumed.
+- Given the isolator is on, When running, Then total latency is about 40-70 ms (look-ahead of the model; < 15 ms is not achievable) and ONNX ms per 10 ms hop is readable for diagnostics.
 ### US-7 Multi-source search + ranking
 - Given a title and author, When searching, Then three TorBox queries (Title Author, Title Unabridged, ASIN/ISBN) run in parallel and merge by hash.
 - Given merged hashes, When checked against TorBox cache, Then cached results are flagged Instant.

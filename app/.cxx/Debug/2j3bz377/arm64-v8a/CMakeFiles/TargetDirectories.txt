@@ -1,0 +1,3 @@
+/home/user/Torio/app/.cxx/Debug/2j3bz377/arm64-v8a/CMakeFiles/torio_dfn.dir
+/home/user/Torio/app/.cxx/Debug/2j3bz377/arm64-v8a/CMakeFiles/edit_cache.dir
+/home/user/Torio/app/.cxx/Debug/2j3bz377/arm64-v8a/CMakeFiles/rebuild_cache.dir

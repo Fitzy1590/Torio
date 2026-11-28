@@ -14,6 +14,7 @@ paths:
 - Float path: `ENCODING_PCM_FLOAT` end to end via a Media3 `AudioProcessor` chain (`audio/dsp/StudioAudioDSPChain.kt`); resample to 48 kHz once, at the head of the chain.
 - Chain order: high-pass 80 Hz -> neural isolator (optional) -> chest warmth 120-250 Hz -> de-esser 5-8 kHz (lookahead) -> linear-phase FIR EQ, 2.5 kHz formant +6.5..+12 dB -> limiter. Existing stock-effect path stays as the fallback when the float path is off or fails.
 - Native code (`app/src/main/cpp/voice_isolation_jni.cpp`): no allocation, locks or JNI callbacks on the audio thread; buffers preallocated in `init`; on any ONNX error pass audio through unchanged.
-- STFT: Hann window, 50% overlap, overlap-add with sqrt-Hann analysis/synthesis so the window sums to 1.
-- Latency budget is a target to be measured on device, not a fact: report algorithmic (frame) + inference ms in the diagnostic export.
+- Neural isolator is built: `app/src/main/cpp/` (DfnEngine = libDF port + ONNX Runtime) behind `audio/dsp/NativeVoiceIsolator` + `NeuralVoiceIsolatorProcessor`. Models in `assets/dfn3/` are stateful rewrites (`tools/dfn/make_stateful.py`); change the C++ only with `tools/dfn/run_host_test.sh` passing (parity vs numpy, < -90 dB).
+- Window is the Vorbis window (as DeepFilterNet), not Hann; fft 960, hop 480 (50% overlap). Latency is about (block+3) hops = 40-70 ms, not < 15 ms: the model needs 2 frames of look-ahead. Chain order: Resample48kProcessor -> neural isolator -> StudioAudioDSPChain.
+- Inference speed on a phone is unmeasured (x86 host: about 0.4-0.9 ms per 10 ms hop); read `msPerHop` on device before enabling by default.
 - Proof first: a failing C++/JVM test (OLA reconstruction error, phase continuity at frame joins) before any glitch fix.

@@ -104,3 +104,11 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 ## Lint fixed; Stop hook on
 - [x] `./gradlew check --offline` passes (was 81 lint errors). DynamicsProcessing code marked `@RequiresApi(28)` + SDK guard; Updater uses `PackageInfoCompat`; lint check `UnsafeOptInUsageError` disabled in `app/build.gradle.kts` (Media3 @UnstableApi opt-ins in Kotlin are invisible to lint).
 - [x] `.claude/settings.json` Stop hook runs `./gradlew check --offline`; on failure it prints the first 50 lines and exits 2 (the original `| head || exit 2` never fails, since the pipe returns head's status).
+
+## Phase 3 step 3: native neural isolator (built; NOT run on a device)
+- [x] `app/src/main/cpp`: C++17 port of the DeepFilterNet3 streaming pipeline (libDF lib.rs/tract.rs: Vorbis-window STFT 960/480, ERB + unit-norm features, ERB mask + deep filter order 5, lsnr stage gating) on ONNX Runtime 1.22; JNI bridge; CMake; NDK 27.2 + CMake 3.22.1; arm64-v8a only; 16 KB page aligned.
+- [x] Models: official DFN3 ONNX, rewritten by `tools/dfn/make_stateful.py` (GRU states + causal-conv history as I/O) so any block size is exact. Found the stock models are NOT chunk-safe: block runs with warm-up gave SI-SDR 3 dB vs 7 dB full on the synthetic clip, hence the rewrite.
+- [x] Proof: `tools/dfn/run_host_test.sh` (numpy reference vs C++ with random chunk sizes, block 1 and 4): error -103 dB, same sample count. Reference on a synthetic voice+music+noise clip: SI-SDR 2.0 -> 7.1 dB (synthetic, not real speech).
+- [x] Kotlin: `SincResampler` (+5 tests), `Resample48kProcessor`, `NeuralVoiceIsolatorProcessor`, `NativeVoiceIsolator`; Settings switch "Neural voice isolation" (off by default, restart app). JNI symbols and APK contents checked. `./gradlew check` passes.
+- [ ] Unverified: runs on a real phone (speed: host x86 is 0.4-0.9 ms per 10 ms hop; ARM unknown), JNI load at runtime, real speech quality, NNAPI/GPU (CPU only; NNAPI would need the GRU ops supported), battery. Latency is 40-70 ms, not < 15 ms (model look-ahead). Stereo = two independent engines (2x CPU). APK grows about 30 MB.
+- [ ] CI: build-apk.yml was not edited; the Gradle build downloads NDK/CMake if the CI image lacks them and licences are accepted. Check the next CI run.
