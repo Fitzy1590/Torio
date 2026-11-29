@@ -32,3 +32,32 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 ## Open decisions
 - Decided by default (user did not answer): ABS sync uses REST `/api/me/progress`, not a WebSocket. Encrypted Room (SQLCipher) deferred. Revisit on request.
 - New code uses packages `audio/` and `sync/` as requested; existing code lives in `player/`.
+
+## Phase 3 vote (pending)
+- [ ] Option A: Ultimate Audiobook Suite (studio DSP, neural isolator, TorBox multi-query + cache, FLA scraper, 0-100 ranker, ABS WebSocket sync)
+- [ ] Option B: Basic audio player view only
+
+## Phase 3 user stories (draft, applies if Option A wins; builds on Phase 2 US-1..US-4)
+### US-5 Studio voice chain
+- Given Studio DSP is on, When audio plays, Then processing runs in 32-bit float at 48 kHz and output never clips.
+- Given sibilant peaks at 5-8 kHz, When they exceed the de-esser threshold, Then they are reduced before the formant boost is applied.
+- Given the 2.5 kHz formant boost is set to +12 dB, When a sine sweep is played, Then group delay is constant (linear phase).
+- Given content below 80 Hz, When played, Then it is attenuated by at least 12 dB.
+- Given the ONNX model fails to load or runs too slowly, When playback starts, Then audio plays unprocessed and the UI says why.
+### US-6 Neural voice isolation
+- Given Isolate voice (neural) is on, When music plays under speech, Then the music is reduced and speech stays intelligible (measured on a fixture clip).
+- Given 50% Hann overlap-add, When the model is bypassed, Then output equals input within -90 dB (no flanging).
+- Given the isolator is on, When running, Then total latency is about 40-70 ms (look-ahead of the model; < 15 ms is not achievable) and ONNX ms per 10 ms hop is readable for diagnostics.
+### US-7 Multi-source search + ranking
+- Given a title and author, When searching, Then three TorBox queries (Title Author, Title Unabridged, ASIN/ISBN) run in parallel and merge by hash.
+- Given merged hashes, When checked against TorBox cache, Then cached results are flagged Instant.
+- Given results, When ranked, Then each gets 0-100 (cache 35, M4B with chapters 25, metadata/duration 20, bitrate 10, seeders/direct 10), best first.
+- Given two releases of one book, When listed, Then they sit under one collapsible header.
+- Given fulllengthaudiobooks.com is unreachable or changes layout, When searching, Then an error row appears and other sources still show.
+### US-8 Audiobookshelf WebSocket sync
+- Given a configured server, When a book plays, Then position, chapter and progress sync every 15 s over the ABS socket, falling back to REST if it drops.
+- Given offline play, When the network returns, Then queued updates flush and newest wins.
+- Given SQLCipher is adopted, When the app restarts, Then the library opens with the stored key; otherwise Room stays plain (decision pending).
+### US-9 Diagnostics
+- Given diagnostics logging is OFF (default), When the app runs, Then no log file is written.
+- Given the user taps Export Diagnostic Package, When it completes, Then one .txt holds device info, state, and timestamped errors with keys/cookies shown as [REDACTED].

@@ -13,14 +13,17 @@ class BookRepository(private val c: AppContainer) {
     fun search(q: String): Pair<List<SourceResult>, List<String>> {
         if (c.settings.torboxKey.isBlank()) return emptyList<SourceResult>() to listOf("Add your TorBox key in Settings")
         val (cloud, errors) = torbox.searchCloud(q).let { it.first to it.second.toMutableList() }
-        val (found, idxErrors) = index.search(q)
-        errors += idxErrors
+        val queries = listOfNotNull(q, "$q Unabridged", q.takeIf { Regex("""[0-9]{9,13}X?|B[0-9A-Z]{9}""").matches(it.trim()) }?.trim()).distinct()
+        val pairs = queries.map { qq -> java.util.concurrent.Callable { index.search(qq) } }.let { java.util.concurrent.Executors.newFixedThreadPool(3).run { try { invokeAll(it).map { f -> f.get() } } finally { shutdown() } } }
+        val found = pairs.flatMap { it.first }
+        errors += pairs.flatMap { it.second }.distinct()
         val cached = runCatching { torbox.cachedHashes(found.mapNotNull { it.hash }.distinct()) }
             .getOrElse { errors += "TorBox cache check: ${it.message}"; emptySet() }
+        val fla = runCatching { com.fitzy.torio.search.FullLengthAudiobooksScraper(c.http).search(q) }.getOrElse { errors += "Full Length Audiobooks: ${it.message}"; emptyList() }
         val mine = cloud.mapNotNull { it.hash }.toSet()
         val fresh = found.filter { it.hash !in mine }.map { if (it.hash in cached) it.copy(cached = true) else it }
-        val all = (cloud + fresh).filter { it.sizeBytes == 0L || it.sizeBytes > 5L shl 20 }
-        return all.sortedWith(compareByDescending<SourceResult> { it.quality }.thenByDescending { it.health }.thenByDescending { it.cached }.thenByDescending { it.seeders }) to errors
+        val all = (cloud + fresh + fla).filter { it.sizeBytes == 0L || it.sizeBytes > 5L shl 20 }
+        return com.fitzy.torio.search.SearchRanker.rank(all, q).flatMap { listOf(it.best) + it.alternates } to errors
     }
 
     /** Creates the book + track rows and returns its id. */
@@ -28,6 +31,7 @@ class BookRepository(private val c: AppContainer) {
         val dao = c.db.bookDao()
         val id = s.hash ?: s.id
         val tracks: List<TrackEntity> = when {
+            s.parts.size > 1 -> s.parts.mapIndexed { i, u -> TrackEntity(id, i, "Part ${i + 1}", u) }
             s.directUrl != null -> listOf(TrackEntity(id, 0, s.title, s.directUrl))
             else -> {
                 val t = torbox.ensureInAccount(s.hash!!, s.title, s.usenet, s.nzbUrl, s.torboxId)

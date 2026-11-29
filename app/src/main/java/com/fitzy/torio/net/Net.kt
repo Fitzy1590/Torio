@@ -7,7 +7,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 import java.util.Locale
 
-enum class Provider { TORBOX_CLOUD, TORBOX_SEARCH }
+enum class Provider { TORBOX_CLOUD, TORBOX_SEARCH, FULL_LENGTH }
 
 /** One row in the source picker. Either [hash] (needs TorBox) or [directUrl] is set. */
 data class SourceResult(
@@ -24,6 +24,7 @@ data class SourceResult(
     val torboxId: Long? = null,
     val usenet: Boolean = false,
     val nzbUrl: String? = null,
+    val parts: List<String> = emptyList(),
 ) {
     /** 0 = bad, 1 = ok, 2 = great */
     val health: Int get() = when {

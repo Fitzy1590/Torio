@@ -110,7 +110,7 @@ private fun SourceCard(r: SourceResult, busy: Boolean, onStream: () -> Unit, onD
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(listOf("🔴", "🟡", "🟢")[r.health] + " " + when (r.provider) {
-                    Provider.TORBOX_CLOUD -> "⚡ TorBox Cloud"; Provider.TORBOX_SEARCH -> if (r.cached) "⚡ TorBox Cached" else "Torrent"
+                    Provider.TORBOX_CLOUD -> "⚡ TorBox Cloud"; Provider.TORBOX_SEARCH -> if (r.cached) "⚡ TorBox Cached" else "Torrent"; Provider.FULL_LENGTH -> "Full Length Audiobooks"
                 } + if (r.usenet) " · Usenet" else "", style = MaterialTheme.typography.labelLarge)
             }
             Text(r.title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 4.dp))
@@ -273,6 +273,8 @@ private fun SettingsScreen(vm: TorioViewModel) {
     var abb by remember { mutableStateOf(s.abbUrl) }
     var auto by remember { mutableStateOf(s.autoResume) }
     var autoUpd by remember { mutableStateOf(s.autoUpdate) }
+    var studio by remember { mutableStateOf(s.studioDsp) }
+    var neural by remember { mutableStateOf(s.neuralIsolate) }
     var absUrl by remember { mutableStateOf(s.absUrl) }
     var absTok by remember { mutableStateOf(s.absToken) }
     var rewind by remember { mutableStateOf(s.autoRewind) }
@@ -294,6 +296,12 @@ private fun SettingsScreen(vm: TorioViewModel) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Auto-update on launch", Modifier.weight(1f)); Switch(autoUpd, { autoUpd = it; s.autoUpdate = it })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Studio voice chain (32-bit float, experimental; restart app)", Modifier.weight(1f)); Switch(studio, { studio = it; s.studioDsp = it })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Neural voice isolation (experimental, uses CPU; restart app)", Modifier.weight(1f)); Switch(neural, { neural = it; s.neuralIsolate = it })
         }
         Text("Torio build ${com.fitzy.torio.net.Updater.currentBuild(ctx)}", style = MaterialTheme.typography.bodySmall)
         when (val u = upd) {

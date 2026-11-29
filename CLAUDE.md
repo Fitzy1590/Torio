@@ -10,6 +10,7 @@ Kotlin, Jetpack Compose M3, Media3 (ExoPlayer + MediaSessionService), Room (KSP)
 - `net/` `TorBoxApiClient`, `SourceParser`, `SourceResult`
 - `player/` `Media3AudioService`, `VoiceDspEnhancer`, `PlayerConnection`, `DownloadWorker`
 - `ui/` Compose screens + ViewModels
+- `app/src/main/cpp` native DeepFilterNet engine (JNI); `tools/dfn` numpy reference + host parity test
 
 ## Build / verify
 `./gradlew assembleDebug` (ANDROID_HOME must point at an SDK with platform 35 + build-tools 35.0.0). Run it after every change set; fix errors before moving on.

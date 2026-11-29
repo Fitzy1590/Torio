@@ -113,6 +113,14 @@ class Settings(ctx: Context) {
     var voiceIsolate: Boolean
         get() = sp.getBoolean("voice_isolate", false)
         set(v) = sp.edit().putBoolean("voice_isolate", v).apply()
+    /** Studio float DSP chain (read once when the player service starts; restart playback service to apply). */
+    var studioDsp: Boolean
+        get() = sp.getBoolean("studio_dsp", false)
+        set(v) = sp.edit().putBoolean("studio_dsp", v).apply()
+    /** Neural voice isolation (DeepFilterNet3). Read once at service start. */
+    var neuralIsolate: Boolean
+        get() = sp.getBoolean("neural_isolate", false)
+        set(v) = sp.edit().putBoolean("neural_isolate", v).apply()
     var skipSilence: Boolean
         get() = sp.getBoolean("skip_silence", false)
         set(v) = sp.edit().putBoolean("skip_silence", v).apply()

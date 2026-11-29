@@ -84,3 +84,31 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Voice clarity retuned: narrator +3.5 dB (was +6.5), 1-5 kHz +1.5 dB (was +3), air boost removed, compressor 2:1 at -30 dB (was 3.5:1 at -34), loudness +2 dB (was +5). Cause was stacked gains + heavy compression. Not verified by ear.
 - [x] Player toggle "Isolate voice": EQ cut <120 Hz and >6 kHz + downward expander (gate -42 dB, 4:1). Ducks quiet music/noise in gaps; it does NOT remove music playing under speech. Independent of Voice clarity. Saved in Settings.
 - [ ] True music removal needs an on-device ML separation model (not built). Gate/EQ values need tuning on a device.
+
+## Phase 3 planning (Phase 1 of the Ultimate Suite request)
+- [x] Audited CLAUDE.md, SPEC.md, FEATURE_PROGRESS.md, ARCHITECTURE.md, app/build.gradle.kts
+- [x] Wrote .claude/rules/search-ranker.md; extended audio-dsp.md; SPEC.md US-5..US-9; ARCHITECTURE.md Phase 3 plan; VOTING_CARD.html and .claude/VOTING_CARD.md
+- [ ] Waiting on vote (A / B). No code written. Not done: Stop hook (`./gradlew check` fails on 48 old lint errors), model routing (opusplan/Haiku not settable from this session)
+
+## Phase 3 (vote: Option A) - step 1 done
+- [x] `search/SearchRanker` 0-100 (cache 35, M4B 25, metadata+duration 20, bitrate 10, seeders/direct 10), dedupe by hash, group same-title releases; 6 JUnit tests; wired into `BookRepository.search` (3 parallel queries: q, "q Unabridged", ASIN/ISBN only when q is one). `testDebugUnitTest assembleDebug` passes.
+- [ ] Not done: collapsible group UI (groups are flattened best-first), FullLengthAudiobooksScraper (Jsoup dep + selectors unverified), StudioAudioDSPChain float path, native DeepFilterNet3 JNI (no NDK in this sandbox, no model file), ABS WebSocket/SQLCipher (defaults kept: REST, plain Room), Stop hook (old lint errors)
+- Duration match uses size/bitrate estimate; M4B-with-chapters is proxied by codec == M4B (no file count in SourceResult).
+
+## Phase 3 step 2 (built with SDK 35; tests pass; NOT device-tested)
+- [x] `search/FullLengthAudiobooksScraper` (Jsoup 1.18.1): search page -> up to 5 post pages -> MP3/M4B links, author/narrator, cover; new `Provider.FULL_LENGTH`, `SourceResult.parts` (multi-file direct streams become tracks). Errors show as a source error. Selectors are GUESSES and tests use SYNTHETIC HTML: the site is blocked from this sandbox.
+- [x] `audio/dsp/StudioVoiceChain` (pure Kotlin float): 4th-order 80 Hz HPF, 180 Hz warmth +2 dB (static), 5-8 kHz de-esser with 1 ms lookahead, 255-tap linear-phase 2.5 kHz FIR (+6.5 dB), soft limiter. 8 JUnit tests on gain, de-essing, no clipping, FIR symmetry.
+- [x] `StudioAudioDSPChain` Media3 AudioProcessor + float AudioSink, behind Settings switch "Studio voice chain" (default OFF; applies after app restart). Latency about 130 samples (2.7 ms) at 48 kHz.
+- [ ] Not done: 48 kHz resample (the sink resamples to the device rate), +12 dB range, dynamic fundamental tracking, 5-band dynamic EQ, native DeepFilterNet3 (no NDK/model), collapsible result groups, badge colours, Stop hook
+
+## Lint fixed; Stop hook on
+- [x] `./gradlew check --offline` passes (was 81 lint errors). DynamicsProcessing code marked `@RequiresApi(28)` + SDK guard; Updater uses `PackageInfoCompat`; lint check `UnsafeOptInUsageError` disabled in `app/build.gradle.kts` (Media3 @UnstableApi opt-ins in Kotlin are invisible to lint).
+- [x] `.claude/settings.json` Stop hook runs `./gradlew check --offline`; on failure it prints the first 50 lines and exits 2 (the original `| head || exit 2` never fails, since the pipe returns head's status).
+
+## Phase 3 step 3: native neural isolator (built; NOT run on a device)
+- [x] `app/src/main/cpp`: C++17 port of the DeepFilterNet3 streaming pipeline (libDF lib.rs/tract.rs: Vorbis-window STFT 960/480, ERB + unit-norm features, ERB mask + deep filter order 5, lsnr stage gating) on ONNX Runtime 1.22; JNI bridge; CMake; NDK 27.2 + CMake 3.22.1; arm64-v8a only; 16 KB page aligned.
+- [x] Models: official DFN3 ONNX, rewritten by `tools/dfn/make_stateful.py` (GRU states + causal-conv history as I/O) so any block size is exact. Found the stock models are NOT chunk-safe: block runs with warm-up gave SI-SDR 3 dB vs 7 dB full on the synthetic clip, hence the rewrite.
+- [x] Proof: `tools/dfn/run_host_test.sh` (numpy reference vs C++ with random chunk sizes, block 1 and 4): error -103 dB, same sample count. Reference on a synthetic voice+music+noise clip: SI-SDR 2.0 -> 7.1 dB (synthetic, not real speech).
+- [x] Kotlin: `SincResampler` (+5 tests), `Resample48kProcessor`, `NeuralVoiceIsolatorProcessor`, `NativeVoiceIsolator`; Settings switch "Neural voice isolation" (off by default, restart app). JNI symbols and APK contents checked. `./gradlew check` passes.
+- [ ] Unverified: runs on a real phone (speed: host x86 is 0.4-0.9 ms per 10 ms hop; ARM unknown), JNI load at runtime, real speech quality, NNAPI/GPU (CPU only; NNAPI would need the GRU ops supported), battery. Latency is 40-70 ms, not < 15 ms (model look-ahead). Stereo = two independent engines (2x CPU). APK grows about 30 MB.
+- [ ] CI: build-apk.yml was not edited; the Gradle build downloads NDK/CMake if the CI image lacks them and licences are accepted. Check the next CI run.

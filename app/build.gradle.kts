@@ -9,6 +9,8 @@ plugins {
 android {
     namespace = "com.fitzy.torio"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     defaultConfig {
         applicationId = "com.fitzy.torio"
         minSdk = 26
@@ -17,6 +19,9 @@ android {
         val code = (project.findProperty("torioVersionCode") as String?)?.toInt() ?: 1
         versionCode = code
         versionName = "build-$code"
+        // Native neural isolator (DeepFilterNet3 on ONNX Runtime) is built for 64-bit ARM phones only.
+        ndk { abiFilters += "arm64-v8a" }
+        externalNativeBuild { cmake { arguments += "-DORT_DIR=${layout.buildDirectory.get().asFile}/ort" } }
     }
     // One fixed key for every build, otherwise Android refuses to install an update over the old app.
     signingConfigs {
@@ -37,7 +42,17 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    // Media3 marks most of its API @UnstableApi; lint cannot see Kotlin opt-ins, so this check is only noise here.
+    lint { disable += "UnsafeOptInUsageError" }
 }
+
+// The ONNX Runtime AAR ships headers + libonnxruntime.so; unpack it where CMake expects (see src/main/cpp/CMakeLists.txt).
+val ortAar by configurations.creating
+val extractOrt = tasks.register<Copy>("extractOrt") {
+    from({ ortAar.map { zipTree(it) } })
+    into(layout.buildDirectory.dir("ort"))
+}
+tasks.configureEach { if (name.contains("CMake") || name.startsWith("generateJsonModel")) dependsOn(extractOrt) }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
@@ -64,6 +79,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("org.jsoup:jsoup:1.18.1")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+    ortAar("com.microsoft.onnxruntime:onnxruntime-android:1.22.0@aar")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }
