@@ -15,8 +15,10 @@ class BookRepository(private val c: AppContainer) {
         val (cloud, errors) = torbox.searchCloud(q).let { it.first to it.second.toMutableList() }
         val queries = listOfNotNull(q, "$q Unabridged", q.takeIf { Regex("""[0-9]{9,13}X?|B[0-9A-Z]{9}""").matches(it.trim()) }?.trim()).distinct()
         val pairs = queries.map { qq -> java.util.concurrent.Callable { index.search(qq) } }.let { java.util.concurrent.Executors.newFixedThreadPool(3).run { try { invokeAll(it).map { f -> f.get() } } finally { shutdown() } } }
-        val found = pairs.flatMap { it.first }
+        val indexFound = pairs.flatMap { it.first }
         errors += pairs.flatMap { it.second }.distinct()
+        val abb = runCatching { com.fitzy.torio.search.AudiobookBayScraper(c.http) { c.settings.abbUrl }.search(q) }.getOrElse { errors += "AudiobookBay: ${it.message}"; emptyList() }
+        val found = indexFound + abb
         val cached = runCatching { torbox.cachedHashes(found.mapNotNull { it.hash }.distinct()) }
             .getOrElse { errors += "TorBox cache check: ${it.message}"; emptySet() }
         val fla = runCatching { com.fitzy.torio.search.FullLengthAudiobooksScraper(c.http).search(q) }.getOrElse { errors += "Full Length Audiobooks: ${it.message}"; emptyList() }
