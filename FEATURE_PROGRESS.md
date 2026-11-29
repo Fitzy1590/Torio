@@ -112,3 +112,10 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Kotlin: `SincResampler` (+5 tests), `Resample48kProcessor`, `NeuralVoiceIsolatorProcessor`, `NativeVoiceIsolator`; Settings switch "Neural voice isolation" (off by default, restart app). JNI symbols and APK contents checked. `./gradlew check` passes.
 - [ ] Unverified: runs on a real phone (speed: host x86 is 0.4-0.9 ms per 10 ms hop; ARM unknown), JNI load at runtime, real speech quality, NNAPI/GPU (CPU only; NNAPI would need the GRU ops supported), battery. Latency is 40-70 ms, not < 15 ms (model look-ahead). Stereo = two independent engines (2x CPU). APK grows about 30 MB.
 - [ ] CI: build-apk.yml was not edited; the Gradle build downloads NDK/CMake if the CI image lacks them and licences are accepted. Check the next CI run.
+
+## Done (listened %, AudiobookBay search, library art, Browse removed)
+- [x] Library cards and Player show "N% listened" (Player: % of whole book)
+- [x] Search now scrapes AudiobookBay (address from Settings) alongside Full Length Audiobooks; ABB hashes get the TorBox cache check and go through SearchRanker with everything else
+- [x] Library/Player artwork uses ContentScale.Fit (uncropped); library thumbnail 104dp
+- [x] Browse tab removed (search covers ABB + FLA)
+- [ ] ABB/FLA CSS selectors are unverified against the live sites; not device-tested. `assembleDebug` passes.

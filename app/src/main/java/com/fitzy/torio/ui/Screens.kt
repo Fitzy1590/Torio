@@ -27,7 +27,7 @@ import com.fitzy.torio.net.Provider
 import com.fitzy.torio.net.SourceResult
 import com.fitzy.torio.net.formatSize
 
-private enum class Tab(val label: String) { Search("Search"), Browse("Browse"), Library("Library"), Player("Player"), Settings("Settings") }
+private enum class Tab(val label: String) { Search("Search"), Library("Library"), Player("Player"), Settings("Settings") }
 
 @Composable
 fun TorioRoot(vm: TorioViewModel) {
@@ -48,7 +48,7 @@ fun TorioRoot(vm: TorioViewModel) {
                     NavigationBar {
                         Tab.entries.forEach { t ->
                             NavigationBarItem(selected = tab == t, onClick = { tab = t },
-                                icon = { Icon(when (t) { Tab.Search -> Icons.Default.Search; Tab.Browse -> Icons.Default.Public; Tab.Library -> Icons.Default.LibraryBooks
+                                icon = { Icon(when (t) { Tab.Search -> Icons.Default.Search; Tab.Library -> Icons.Default.LibraryBooks
                                     Tab.Player -> Icons.Default.Headphones; Tab.Settings -> Icons.Default.Settings }, t.label) },
                                 label = { Text(t.label) })
                         }
@@ -59,7 +59,6 @@ fun TorioRoot(vm: TorioViewModel) {
             Box(Modifier.padding(pad).fillMaxSize()) {
                 when (tab) {
                     Tab.Search -> SearchScreen(vm) { tab = Tab.Player }
-                    Tab.Browse -> BrowseScreen(vm)
                     Tab.Library -> LibraryScreen(vm) { tab = Tab.Player }
                     Tab.Player -> PlayerScreen(vm)
                     Tab.Settings -> SettingsScreen(vm)
@@ -110,7 +109,7 @@ private fun SourceCard(r: SourceResult, busy: Boolean, onStream: () -> Unit, onD
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(listOf("🔴", "🟡", "🟢")[r.health] + " " + when (r.provider) {
-                    Provider.TORBOX_CLOUD -> "⚡ TorBox Cloud"; Provider.TORBOX_SEARCH -> if (r.cached) "⚡ TorBox Cached" else "Torrent"; Provider.FULL_LENGTH -> "Full Length Audiobooks"
+                    Provider.TORBOX_CLOUD -> "⚡ TorBox Cloud"; Provider.TORBOX_SEARCH -> if (r.cached) "⚡ TorBox Cached" else "Torrent"; Provider.FULL_LENGTH -> "Full Length Audiobooks"; Provider.AUDIOBOOKBAY -> if (r.cached) "⚡ AudiobookBay (cached)" else "AudiobookBay"
                 } + if (r.usenet) " · Usenet" else "", style = MaterialTheme.typography.labelLarge)
             }
             Text(r.title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 4.dp))
@@ -149,8 +148,8 @@ private fun LibraryScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
                 val p = prog[b.id]
                 Card(Modifier.fillMaxWidth().clickable { vm.play(b); goPlayer() }) {
                   Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(Modifier.size(72.dp).clip(MaterialTheme.shapes.small), tonalElevation = 4.dp) {
-                        if (b.coverUrl != null) AsyncImage(b.coverUrl, "Cover", contentScale = ContentScale.Crop)
+                    Surface(Modifier.size(104.dp).clip(MaterialTheme.shapes.small), tonalElevation = 4.dp) {
+                        if (b.coverUrl != null) AsyncImage(b.coverUrl, "Cover", contentScale = ContentScale.Fit)
                         else Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Headphones, null, Modifier.size(32.dp)) }
                     }
                     Column(Modifier.weight(1f)) {
@@ -159,7 +158,10 @@ private fun LibraryScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
                         dl[b.id]?.let { d ->
                             Text("Downloading $d%", style = MaterialTheme.typography.labelSmall)
                             LinearProgressIndicator(progress = { d / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
-                        } ?: if (p != null) LinearProgressIndicator(progress = { p.percent / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) else Unit
+                        } ?: if (p != null) {
+                            Text(if (p.finished) "100% listened" else "${p.percent}% listened", style = MaterialTheme.typography.labelSmall)
+                            LinearProgressIndicator(progress = { (if (p.finished) 100 else p.percent) / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                        } else Unit
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                             FilledTonalButton({ vm.play(b); goPlayer() }) {
                                 Icon(if (cur.bookId == b.id && cur.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null)
@@ -194,7 +196,7 @@ private fun PlayerScreen(vm: TorioViewModel) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
             Surface(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = false).clip(RoundedCornerShape(20.dp)), tonalElevation = 4.dp) {
-                if (p.coverUrl != null) AsyncImage(p.coverUrl, "Cover", contentScale = ContentScale.Crop)
+                if (p.coverUrl != null) AsyncImage(p.coverUrl, "Cover", contentScale = ContentScale.Fit)
                 else Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Headphones, null, Modifier.size(96.dp)) }
             }
         }
@@ -211,6 +213,7 @@ private fun PlayerScreen(vm: TorioViewModel) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(fmt((drag ?: (cur - lo).toFloat()).toLong())); Text(fmt(hi - lo))
         }
+        if (p.bookDurationMs > 0) Text("${(p.bookPositionMs * 100 / p.bookDurationMs).coerceIn(0, 100)}% of book listened", style = MaterialTheme.typography.labelMedium)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(if (whole) "Whole book" else "Chapter", Modifier.weight(1f)); Switch(whole, { whole = it; drag = null })
         }
@@ -319,52 +322,5 @@ private fun SettingsScreen(vm: TorioViewModel) {
             OutlinedButton({ vm.checkForUpdates(auto = false) }, Modifier.weight(1f)) { Text("Check for updates") }
             OutlinedButton({ uri.openUri((upd as? UpdateState.Available)?.info?.pageUrl ?: com.fitzy.torio.net.RELEASES_PAGE) }, Modifier.weight(1f)) { Text("View on GitHub") }
         }
-    }
-}
-
-@android.annotation.SuppressLint("SetJavaScriptEnabled")
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun BrowseScreen(vm: TorioViewModel) {
-    val sites = listOf(
-        "AudiobookBay" to vm.settings.abbUrl,
-        "Full Length Audiobooks" to "https://fulllengthaudiobooks.com",
-        "LibriVox" to "https://librivox.org",
-        "Internet Archive" to "https://archive.org/details/audiobooks",
-        "Loyal Books" to "https://www.loyalbooks.com",
-    )
-    var url by remember { mutableStateOf<String?>(null) }
-    var note by remember { mutableStateOf<String?>(null) }
-    var web by remember { mutableStateOf<android.webkit.WebView?>(null) }
-    androidx.activity.compose.BackHandler(url != null) { if (web?.canGoBack() == true) web?.goBack() else url = null }
-    if (url == null) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Sites", style = MaterialTheme.typography.titleMedium)
-            Text("Log in on the site as normal; it stays signed in. Tap a magnet link to send it to TorBox.", style = MaterialTheme.typography.bodySmall)
-            sites.forEach { (n, u) -> OutlinedButton({ url = u }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(n) } }
-        }
-        return
-    }
-    Column(Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ url = null }) { Icon(Icons.Default.Close, "Close site") }
-            Text(note ?: "Browsing", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        androidx.compose.ui.viewinterop.AndroidView(modifier = Modifier.fillMaxSize(), factory = { ctx ->
-            android.webkit.WebView(ctx).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                android.webkit.CookieManager.getInstance().setAcceptCookie(true)
-                webViewClient = object : android.webkit.WebViewClient() {
-                    override fun shouldOverrideUrlLoading(v: android.webkit.WebView, r: android.webkit.WebResourceRequest): Boolean {
-                        val u = r.url.toString()
-                        if (u.startsWith("magnet:")) { note = "Adding to TorBox..."; vm.addMagnet(u) { note = it }; return true }
-                        return !u.startsWith("http")
-                    }
-                }
-                web = this
-                loadUrl(url!!)
-            }
-        })
     }
 }

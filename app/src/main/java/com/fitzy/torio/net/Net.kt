@@ -7,7 +7,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 import java.util.Locale
 
-enum class Provider { TORBOX_CLOUD, TORBOX_SEARCH, FULL_LENGTH }
+enum class Provider { TORBOX_CLOUD, TORBOX_SEARCH, FULL_LENGTH, AUDIOBOOKBAY }
 
 /** One row in the source picker. Either [hash] (needs TorBox) or [directUrl] is set. */
 data class SourceResult(
