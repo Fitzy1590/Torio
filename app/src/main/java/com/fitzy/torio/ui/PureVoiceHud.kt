@@ -17,7 +17,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fitzy.torio.audio.dsp.OutputProfile
 import com.fitzy.torio.audio.dsp.PureVoiceState
 
-private val Obsidian = Color(0xFF0B0E14); private val VoiceCyan = Color(0xFF00F2FE); private val Amber = Color(0xFFF59E0B)
+/** The HUD palette in one place (Obsidian / Cyan / Emerald / Amber). */
+internal object Hud { val Obsidian = Color(0xFF0B0E14); val Cyan = Color(0xFF00F2FE); val Emerald = Color(0xFF10B981); val Amber = Color(0xFFF59E0B) }
+private val Obsidian = Hud.Obsidian; private val VoiceCyan = Hud.Cyan; private val Amber = Hud.Amber
 
 /** One-tap "Pure Voice: ON/OFF" pill (48 dp tall) plus the amber format badge. Disabled with a hint while the studio chain is not in the pipeline. */
 @Composable

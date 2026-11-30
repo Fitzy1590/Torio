@@ -39,6 +39,8 @@ class TorioViewModel(app: Application) : AndroidViewModel(app) {
     private val c = (app as TorioApp).container
     private val repo = BookRepository(c)
     val player = PlayerConnection(app, c)
+    /** Search groups the user collapsed, kept for the whole app session. */
+    val collapsedGroups = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
     /** Pure Voice needs the studio chain in the pipeline (read at service start). */
     val studioAvailable get() = c.settings.studioDsp
     fun exportDiagnostics(ctx: android.content.Context) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
