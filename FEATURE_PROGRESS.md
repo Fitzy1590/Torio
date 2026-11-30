@@ -136,3 +136,7 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Streamed magnets use the same player, Undo Jump, auto-rewind and DSP chain (no engine-specific audio code)
 - [ ] Not verified: libtorrent on a real device (JNI load, `fetchMagnet`, piece deadlines, disk read after `havePiece` with mmap I/O), startup speed on poorly seeded torrents, battery. APK +about 15 MB.
 - [ ] Deviations: no separate `LibraryRepository` class (kept in `BookRepository` + `DownloadWorker`); in-process data source instead of the localhost proxy first drafted. Search still needs a TorBox key before the Internet Archive source runs (existing gate); magnet rows work without it. Torrent streaming with no seeders stalls after 120 s per piece.
+
+## Release result (PR #7 merged to main)
+- [x] CI "Build APK" run #28 on merge commit aad482d: success. `assembleDebug` (NDK, CMake, libtorrent4j arm64) built on the GitHub runner in about 1m42s; APK upload and the GitHub release publish steps passed (tag should be `build-28`; release page not opened).
+- [ ] Still not device-tested: magnet streaming/download (libtorrent JNI load, metadata fetch, piece reads) and the Internet Archive source against the live site.
