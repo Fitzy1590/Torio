@@ -145,3 +145,11 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Audited CLAUDE.md, SPEC.md, FEATURE_PROGRESS.md, app/build.gradle.kts; extended `.claude/rules/audio-dsp.md`; SPEC.md US-13..US-16; `VOTING_CARD.html` + `.claude/VOTING_CARD.md`
 - [x] Already satisfied by Phases 3/4: float chain, HPF, de-esser, linear-phase FIR, limiter, native DFN3 isolator, Stop hook, deny rules, rules files. Not re-done.
 - [ ] Waiting on vote (A / B). `./gradlew check` not run (docs-only). Not done: opusplan/Haiku model routing (not settable from here)
+
+## Phase 5 (vote: Option A) - Kotlin compiles, lint + 55 JUnit tests pass; NOT device-tested; native build NOT run here (no CMake 3.22.1/NDK in this container)
+- [x] `StudioVoiceChain`: pitch-tracked chest warmth (120-250 Hz, autocorrelation, eased), optional harmonic exciter (2nd/3rd, about -16 dB mix, default OFF), multi-band linear-phase FIR (250-800 -1.5, 800-1.8k +0.5, formant, 3.4-5k +1.5), Speaker profile (extra warmth, 100 Hz high-pass, 2:1 compressor)
+- [x] `StudioAudioDSPChain`: Earbud mid/side widening (side x1.3, mono-safe), 30 ms linear crossfade against a latency-aligned dry path, soft limit; `PureVoiceState` switchboard + amber badge text
+- [x] `audio/bluetooth/BluetoothAudioOptimizer`: Speaker/Earbud from connected output types (live via AudioDeviceCallback); Earbud AudioTrack min buffer 400 ms. It does NOT read or set the Bluetooth codec (no public API [UNCERTAIN])
+- [x] Player: "Pure Voice: ON/OFF" pill + amber `[32-Bit Float | 48kHz]` badge (`ui/PureVoiceHud.kt`); Settings: "Harmonic exciter". Pill is disabled with a hint unless "Studio voice chain" is on (restart needed)
+- [ ] Deviations: EQ is static, not level-dynamic; Pure Voice crossfades the Studio chain only (neural isolator keeps its own Settings switch); no 96 kHz; no NNAPI/Vulkan; latency 40-70 ms with the isolator; exciter/warmth/profile values untuned by ear
+- [ ] Run `./gradlew assembleDebug` in CI (native part) and listen on a phone and on earbuds

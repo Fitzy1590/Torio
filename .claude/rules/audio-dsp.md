@@ -19,7 +19,7 @@ paths:
 - Inference speed on a phone is unmeasured (x86 host: about 0.4-0.9 ms per 10 ms hop); read `msPerHop` on device before enabling by default.
 - Proof first: a failing C++/JVM test (OLA reconstruction error, phase continuity at frame joins) before any glitch fix.
 
-## Pure Audio suite (Phase 5, planned; not built)
+## Pure Audio suite (Phase 5, built; not device-tested)
 - Builds on the Phase 3 float chain; new stages go inside `StudioVoiceChain` (pure Kotlin, unit-tested) before any Android glue. Added order: HPF 80 Hz -> neural isolator -> warmth tracker 120-250 Hz -> exciter -> de-esser 5-8 kHz -> 5-band linear-phase EQ (formant +6.5..+12 dB) -> limiter.
 - Harmonic exciter: band-limit the 4-10 kHz region, apply a soft nonlinearity (2nd + 3rd harmonic), high-pass the result, mix at <= -24 dB. It adds energy that was never in the file, so keep it subtle, default OFF, and test that output never clips.
 - Chest warmth tracker: pitch estimate (autocorrelation, 80-300 Hz) steers the 120-250 Hz shelf; with no voiced frame the gain eases back to static. Must not add latency beyond the existing lookahead.

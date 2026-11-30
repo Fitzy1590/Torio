@@ -117,6 +117,13 @@ class Settings(ctx: Context) {
     var studioDsp: Boolean
         get() = sp.getBoolean("studio_dsp", false)
         set(v) = sp.edit().putBoolean("studio_dsp", v).apply()
+    /** Pure Voice master switch (crossfaded live) and harmonic exciter (off by default). */
+    var pureVoice: Boolean
+        get() = sp.getBoolean("pure_voice", true)
+        set(v) = sp.edit().putBoolean("pure_voice", v).apply()
+    var exciter: Boolean
+        get() = sp.getBoolean("exciter", false)
+        set(v) = sp.edit().putBoolean("exciter", v).apply()
     /** Neural voice isolation (DeepFilterNet3). Read once at service start. */
     var neuralIsolate: Boolean
         get() = sp.getBoolean("neural_isolate", false)

@@ -231,6 +231,7 @@ private fun PlayerScreen(vm: TorioViewModel) {
                 FilterChip(Math.abs(p.speed - s) < 0.05f, { vm.player.setSpeed(s) }, { Text("${s}x") })
             }
         }
+        PureVoicePill(vm.studioAvailable) { vm.setPureVoice(it) }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Voice clarity", Modifier.weight(1f)); Switch(p.dsp, { vm.player.setDsp(it) })
         }
@@ -279,6 +280,7 @@ private fun SettingsScreen(vm: TorioViewModel) {
     var studio by remember { mutableStateOf(s.studioDsp) }
     var seed by remember { mutableStateOf(s.seedTorrents) }
     var neural by remember { mutableStateOf(s.neuralIsolate) }
+    var exciter by remember { mutableStateOf(s.exciter) }
     var absUrl by remember { mutableStateOf(s.absUrl) }
     var absTok by remember { mutableStateOf(s.absToken) }
     var rewind by remember { mutableStateOf(s.autoRewind) }
@@ -306,6 +308,9 @@ private fun SettingsScreen(vm: TorioViewModel) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Studio voice chain (32-bit float, experimental; restart app)", Modifier.weight(1f)); Switch(studio, { studio = it; s.studioDsp = it })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Harmonic exciter (adds synthetic highs; needs Studio chain)", Modifier.weight(1f)); Switch(exciter, { exciter = it; s.exciter = it; com.fitzy.torio.audio.dsp.PureVoiceState.exciter = it })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Neural voice isolation (experimental, uses CPU; restart app)", Modifier.weight(1f)); Switch(neural, { neural = it; s.neuralIsolate = it })

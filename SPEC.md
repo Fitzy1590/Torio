@@ -78,8 +78,8 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 - Given a search, When LibriVox or Internet Archive return public-domain audio, Then results show direct MP3/M4B links and cover art through the same ranker.
 - Given a catalogue is down, When searching, Then an error row appears and other sources still show.
 
-## Phase 5 vote (pending)
-- [ ] Option A: Pure Audio Suite (harmonic exciter, chest-warmth tracker, 5-band linear-phase EQ up to +12 dB, speaker/Bluetooth output profiles, Pure Voice pill with crossfade, quality badge)
+## Phase 5 vote (Option A chosen)
+- [x] Option A: Pure Audio Suite (harmonic exciter, chest-warmth tracker, 5-band linear-phase EQ up to +12 dB, speaker/Bluetooth output profiles, Pure Voice pill with crossfade, quality badge)
 - [ ] Option B: Basic equalizer only (no exciter, no profiles)
 
 ## Phase 5 user stories (draft, applies if Option A wins; builds on US-5, US-6)
