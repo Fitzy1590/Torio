@@ -9,6 +9,8 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.fitzy.torio.AppContainer
 import com.fitzy.torio.audio.Chapter
+import com.fitzy.torio.torrent.StreamChapterParser
+import com.fitzy.torio.torrent.TorrentUri
 import com.fitzy.torio.audio.FileSource
 import com.fitzy.torio.audio.M4bChapterParser
 import com.fitzy.torio.audio.seek.UndoJumpController
@@ -50,6 +52,7 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
     private var titles = emptyList<String>()
     private var bookId: String? = null
     private var chapters = emptyList<Chapter>()
+    private var streamChapterJob: kotlinx.coroutines.Job? = null
     private var trackDurs = emptyList<Long>()
     private val undo = UndoJumpController()
     private var undoHide: Job? = null
@@ -101,6 +104,16 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
         bookId = id; meta = Triple(book.title, book.author, book.coverUrl); titles = tracks.map { it.title }
         trackDurs = tracks.map { it.durationMs }
         chapters = withContext(Dispatchers.IO) { loadChapters(tracks.map { it.localPath }, trackDurs) }
+        streamChapterJob?.cancel()
+        val tr = tracks.singleOrNull()?.takeIf { chapters.isEmpty() && (it.localPath == null || !File(it.localPath!!).exists()) }?.let { TorrentUri.parseTrack(it.remoteUrl) }
+        if (tr != null) streamChapterJob = scope.launch(Dispatchers.IO) {   // magnet-streamed M4B: chapters from the partial file, before the download ends
+            runCatching {
+                c.torrent.ensureStarted(tr.hash, tr.magnet)
+                val l = c.torrent.layout(tr.hash, tr.fileIndex)
+                val ch = StreamChapterParser(l.file, l.offset, l.pieceLength, l.size, c.torrent.source(tr.hash)).await()
+                if (ch.size > 1 && bookId == id) chapters = ch
+            }
+        }
         val items = tracks.map { t ->
             val uri = t.localPath?.takeIf { File(it).exists() }?.let { Uri.fromFile(File(it)) } ?: Uri.parse(t.remoteUrl)
             MediaItem.Builder().setMediaId("$id#${t.idx}").setUri(uri)
