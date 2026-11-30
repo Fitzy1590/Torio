@@ -22,6 +22,7 @@ class NeuralVoiceIsolatorProcessor(private val ctx: Context, private val blockFr
         ch = inputAudioFormat.channelCount
         iso?.close()
         iso = runCatching { NativeVoiceIsolator.create(asset("enc"), asset("erb_dec"), asset("df_dec"), ch, blockFrames) }.getOrNull()
+        PureVoiceState.isolatorProbe = { iso?.let { "running, latency ${it.latencySamples} samples, ${"%.2f".format(it.msPerHop)} ms per 10 ms hop" } ?: "failed to load (audio unprocessed)" }
         return if (iso != null) inputAudioFormat else AudioFormat.NOT_SET
     }
 

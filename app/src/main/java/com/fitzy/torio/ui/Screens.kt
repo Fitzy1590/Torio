@@ -284,6 +284,7 @@ private fun SettingsScreen(vm: TorioViewModel) {
     var absUrl by remember { mutableStateOf(s.absUrl) }
     var absTok by remember { mutableStateOf(s.absToken) }
     var rewind by remember { mutableStateOf(s.autoRewind) }
+    var diag by remember { mutableStateOf(s.diagLog) }
     val upd by vm.update.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
@@ -315,6 +316,10 @@ private fun SettingsScreen(vm: TorioViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Neural voice isolation (experimental, uses CPU; restart app)", Modifier.weight(1f)); Switch(neural, { neural = it; s.neuralIsolate = it })
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Diagnostic logging (off = no log kept)", Modifier.weight(1f)); Switch(diag, { diag = it; s.diagLog = it; com.fitzy.torio.diagnostics.Diag.setEnabled(it) })
+        }
+        OutlinedButton({ vm.exportDiagnostics(ctx) }, Modifier.heightIn(min = 48.dp)) { Text("Export Diagnostic Package") }
         Text("Torio build ${com.fitzy.torio.net.Updater.currentBuild(ctx)}", style = MaterialTheme.typography.bodySmall)
         when (val u = upd) {
             is UpdateState.Checking -> Text("Checking for updates...")

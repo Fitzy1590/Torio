@@ -23,6 +23,8 @@ class TorrentStreamEngine(private val root: File, private val seed: () -> Boolea
         Thread({ reap() }, "torio-torrent-reaper").apply { isDaemon = true }.start()
     }
 
+    @Synchronized fun stats() = "session=${sm != null}, active=${handles.size}, finished=${done.size}"
+
     fun dir(hash: String) = File(root, hash)
 
     /** Blocking (up to [timeoutSec] for metadata). Starts a sequential download of the audio files. */

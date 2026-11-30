@@ -41,6 +41,14 @@ class TorioViewModel(app: Application) : AndroidViewModel(app) {
     val player = PlayerConnection(app, c)
     /** Pure Voice needs the studio chain in the pipeline (read at service start). */
     val studioAvailable get() = c.settings.studioDsp
+    fun exportDiagnostics(ctx: android.content.Context) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching {
+            val f = com.fitzy.torio.diagnostics.DiagnosticExporter.export(ctx, c)
+            val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
+            ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/zip")
+                .putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share diagnostics").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { timber.log.Timber.e(it, "diagnostic export failed") }
+    }
     fun setPureVoice(on: Boolean) { c.settings.pureVoice = on; com.fitzy.torio.audio.dsp.PureVoiceState.enabled.value = on }
     val settings = c.settings
 

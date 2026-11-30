@@ -26,5 +26,6 @@ class TorioApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        com.fitzy.torio.diagnostics.Diag.setEnabled(container.settings.diagLog)
     }
 }

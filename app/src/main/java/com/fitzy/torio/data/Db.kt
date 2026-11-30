@@ -147,6 +147,10 @@ class Settings(ctx: Context) {
     /** TorBox book id -> Audiobookshelf library item id, learned by title search on first sync. */
     fun absItem(bookId: String): String? = sp.getString("abs_item_$bookId", null)
     fun setAbsItem(bookId: String, itemId: String) = sp.edit().putString("abs_item_$bookId", itemId).apply()
+    /** Diagnostic log buffer; off by default. */
+    var diagLog: Boolean
+        get() = sp.getBoolean("diag_log", false)
+        set(v) = sp.edit().putBoolean("diag_log", v).apply()
     var autoRewind: Boolean
         get() = sp.getBoolean("auto_rewind", true)
         set(v) = sp.edit().putBoolean("auto_rewind", v).apply()
