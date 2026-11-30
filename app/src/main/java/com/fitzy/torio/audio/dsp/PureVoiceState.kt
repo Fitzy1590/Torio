@@ -13,6 +13,8 @@ object PureVoiceState {
     @Volatile var exciter = false
     /** e.g. "32-Bit Float | 48kHz"; null while the studio chain is not part of the audio pipeline. */
     val badge = MutableStateFlow<String?>(null)
+    /** Set by the neural isolator processor while it runs; read by the diagnostics export. */
+    @Volatile var isolatorProbe: (() -> String)? = null
     val profileFlow = MutableStateFlow(OutputProfile.EARBUD)
     fun applyProfile(p: OutputProfile) { profile = p; profileFlow.value = p }
 }

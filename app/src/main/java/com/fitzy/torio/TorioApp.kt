@@ -1,12 +1,11 @@
 package com.fitzy.torio
 
 import android.app.Application
-import androidx.room.Room
 import com.fitzy.torio.data.*
 import okhttp3.OkHttpClient
 
 class AppContainer(app: Application) {
-    val db = Room.databaseBuilder(app, TorioDatabase::class.java, "torio.db").build()
+    val db = DbCipher.open(app)
     val settings = Settings(app)
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
@@ -15,7 +14,7 @@ class AppContainer(app: Application) {
     val sync: SyncRepository = com.fitzy.torio.sync.AudiobookshelfSyncManager(
         LocalSyncRepository(db.progressDao()), db.bookDao(),
         com.fitzy.torio.net.AudiobookshelfClient(http, { settings.absUrl }, { settings.absToken }), settings,
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO),
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO), http,
     )
     val torrent = com.fitzy.torio.torrent.TorrentStreamEngine(java.io.File(app.filesDir, "Audiobooks")) { settings.seedTorrents }
     /** bookId -> download percent (0-100) while a download is running. */
@@ -27,5 +26,6 @@ class TorioApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        com.fitzy.torio.diagnostics.Diag.setEnabled(container.settings.diagLog)
     }
 }

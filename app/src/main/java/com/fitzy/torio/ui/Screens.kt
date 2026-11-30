@@ -26,6 +26,8 @@ import com.fitzy.torio.data.BookEntity
 import com.fitzy.torio.net.Provider
 import com.fitzy.torio.net.SourceResult
 import com.fitzy.torio.net.formatSize
+import com.fitzy.torio.search.ResultGroup
+import com.fitzy.torio.search.groupResults
 
 private enum class Tab(val label: String) { Search("Search"), Library("Library"), Player("Player"), Settings("Settings") }
 
@@ -96,9 +98,22 @@ private fun SearchScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
         if (s.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         s.messages.forEach { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
         LazyColumn(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(s.results, key = { it.id }) { r -> SourceCard(r, busy = s.busyId == r.id,
-                onStream = { vm.pick(r, true, goPlayer) }, onDownload = { vm.pick(r, false) {} }, onSave = { vm.saveForLater(r) }) }
+            groupResults(s.results).forEach { (g, rows) ->
+                val open = vm.collapsedGroups[g.name] != true
+                item(key = "group-${g.name}") { GroupHeader(g, rows.size, open) { vm.collapsedGroups[g.name] = open } }   // no animation: instant snap
+                if (open) items(rows, key = { it.id }) { r -> SourceCard(r, busy = s.busyId == r.id,
+                    onStream = { vm.pick(r, true, goPlayer) }, onDownload = { vm.pick(r, false) {} }, onSave = { vm.saveForLater(r) }) }
+            }
         }
+    }
+}
+
+@Composable
+private fun GroupHeader(g: ResultGroup, count: Int, open: Boolean, toggle: () -> Unit) {
+    val color = when (g) { ResultGroup.ABB -> Hud.Cyan; ResultGroup.FULL_LENGTH -> Hud.Amber; ResultGroup.TORBOX_CACHE -> Hud.Emerald; ResultGroup.OTHER -> MaterialTheme.colorScheme.onSurfaceVariant }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = toggle), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Collapse ${g.label}" else "Expand ${g.label}", tint = color)
+        Text("[${g.label}] ($count)", color = color, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
@@ -284,6 +299,7 @@ private fun SettingsScreen(vm: TorioViewModel) {
     var absUrl by remember { mutableStateOf(s.absUrl) }
     var absTok by remember { mutableStateOf(s.absToken) }
     var rewind by remember { mutableStateOf(s.autoRewind) }
+    var diag by remember { mutableStateOf(s.diagLog) }
     val upd by vm.update.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
@@ -315,6 +331,10 @@ private fun SettingsScreen(vm: TorioViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Neural voice isolation (experimental, uses CPU; restart app)", Modifier.weight(1f)); Switch(neural, { neural = it; s.neuralIsolate = it })
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Diagnostic logging (off = no log kept)", Modifier.weight(1f)); Switch(diag, { diag = it; s.diagLog = it; com.fitzy.torio.diagnostics.Diag.setEnabled(it) })
+        }
+        OutlinedButton({ vm.exportDiagnostics(ctx) }, Modifier.heightIn(min = 48.dp)) { Text("Export Diagnostic Package") }
         Text("Torio build ${com.fitzy.torio.net.Updater.currentBuild(ctx)}", style = MaterialTheme.typography.bodySmall)
         when (val u = upd) {
             is UpdateState.Checking -> Text("Checking for updates...")
