@@ -153,3 +153,12 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Player: "Pure Voice: ON/OFF" pill + amber `[32-Bit Float | 48kHz]` badge (`ui/PureVoiceHud.kt`); Settings: "Harmonic exciter". Pill is disabled with a hint unless "Studio voice chain" is on (restart needed)
 - [ ] Deviations: EQ is static, not level-dynamic; Pure Voice crossfades the Studio chain only (neural isolator keeps its own Settings switch); no 96 kHz; no NNAPI/Vulkan; latency 40-70 ms with the isolator; exciter/warmth/profile values untuned by ear
 - [ ] Run `./gradlew assembleDebug` in CI (native part) and listen on a phone and on earbuds
+
+## Phase 6 (brief, no vote) - unit tests + lintDebug pass here; native/CI build pending; NOT device-tested
+- [x] `data/DbCipher.kt`: SQLCipher (`sqlcipher-android` 4.10.0: 4.20.0 needs compileSdk 36) + key in EncryptedSharedPreferences; plain -> encrypted migration via `sqlcipher_export`, row-count check, `.old` rename recovery; any error falls back to the plain DB
+- [x] `diagnostics/`: `Diag` (Timber ring buffer, 2000 lines, off by default), `Redactor`, `DiagnosticExporter` zip (device, log, audio/isolator, stream, DB integrity); Settings: logging switch + "Export Diagnostic Package"
+- [x] `torrent/StreamChapterParser`: M4B chapters from the partially downloaded file (in-process, no port), prefetches the missing `moov` pieces
+- [x] `search/SearchGroups` + collapsible headers (Cyan / Amber / Emerald via `Hud` palette), instant toggle
+- [x] `sync/AudiobookshelfWebSocketClient` (Socket.IO v4 listener, backoff) + manager: 10 s heartbeat, remote progress stored in Room
+- [ ] Not verified: `sqlcipher_export` path on a phone (rawExecSQL with SELECT is recalled, not confirmed), ABS event shape, libtorrent partial reads, APK size (+SQLCipher native libs)
+- [ ] Not done / declined: loopback proxy (conflicts with US-10), ABS remote pause/seek, Bluetooth codec status, model routing (opusplan/Haiku not settable here), Stop hook uses the repo's existing `./gradlew check --offline` form

@@ -14,7 +14,7 @@ class AppContainer(app: Application) {
     val sync: SyncRepository = com.fitzy.torio.sync.AudiobookshelfSyncManager(
         LocalSyncRepository(db.progressDao()), db.bookDao(),
         com.fitzy.torio.net.AudiobookshelfClient(http, { settings.absUrl }, { settings.absToken }), settings,
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO),
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO), http,
     )
     val torrent = com.fitzy.torio.torrent.TorrentStreamEngine(java.io.File(app.filesDir, "Audiobooks")) { settings.seedTorrents }
     /** bookId -> download percent (0-100) while a download is running. */

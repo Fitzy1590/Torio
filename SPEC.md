@@ -122,3 +122,11 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 ### US-21 Diagnostics (completes US-9)
 - Given logging is OFF (default), When the app runs, Then Timber plants no tree and nothing is buffered.
 - Given the user taps Export, When it finishes, Then a zip in external cache holds device info, the redacted log, DSP/isolator/stream status and a DB integrity result, with keys, tokens, hashes and file paths redacted.
+
+## Phase 6 status (logic unit-tested; none of it device-tested)
+- [x] US-17 encrypted DB: code + file-state tests; the SQLCipher export itself has not run on a device (falls back to the plain DB on any error)
+- [x] US-18 collapsible groups (grouping tested; instant toggle, per-session state)
+- [x] US-19 streaming M4B chapters (tested with a fake piece source; moov-at-end waits for those pieces)
+- [x] US-20 ABS socket listener + 10 s REST push (frame parsing tested; not run against a real server)
+- [x] US-21 diagnostics export (redactor tested; export not run on a device)
+- Deviations: ABS remote pause/seek events and socket-side progress push are not implemented (not known to exist in ABS); the player is not moved when another device updates progress; Bluetooth codec status is not collectable; one-line Timber calls exist only where added (log is mostly empty until more code logs through Timber).

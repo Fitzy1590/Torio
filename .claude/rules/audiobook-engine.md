@@ -12,5 +12,5 @@ paths:
 - Seeks > 5s (scrubber, chapter jump, skip) push the previous position onto the jump stack; auto-rewind and normal playback do not.
 - Smart auto-rewind: pause < 1 min -> 2s; < 1 h -> 10s; < 12 h -> 20s; longer -> 30s. Never rewind past a chapter start unless already within 2s of it.
 - Audiobookshelf: all network calls go through `SyncRepository`; the ABS implementation lives in `sync/` and is an additional implementation, not a replacement of `LocalSyncRepository`. Server URL + token live in `Settings` only, never logged.
-- ABS contract (verify against the server before relying on it): `POST /api/session/{id}/sync` or `/api/me/progress/{libraryItemId}` every 15s; local queue when offline, flushed on reconnect; newest `lastUpdate` wins, tie -> larger `currentTime`.
+- ABS contract (verify against the server before relying on it): `PATCH /api/me/progress/{libraryItemId}` every 10s (REST); Socket.IO `user_item_progress_updated` events from other devices update Room only (see `sync/AudiobookshelfWebSocketClient`); local queue when offline, flushed on reconnect; newest `lastUpdate` wins, tie -> larger `currentTime`.
 - Every bug fix starts with a failing test in `app/src/test/`.

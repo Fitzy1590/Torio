@@ -4,6 +4,7 @@ import com.fitzy.torio.data.*
 import com.fitzy.torio.net.AudiobookshelfClient
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 
 object AbsMerge {
     /** Maps a whole-book position onto (track index, position in track); null if any track length is unknown. */
@@ -20,21 +21,36 @@ object AbsMerge {
 
 /**
  * Two-way progress sync with Audiobookshelf, layered over the local SyncRepository (Room stays the source of truth, so
- * listening works offline). A 15 s heartbeat pushes changed progress over REST; failures stay queued and retry.
- * Pull happens when a book is opened (progressFor). Inactive until server URL + token are set in Settings.
+ * listening works offline). A 10 s heartbeat pushes changed progress over REST; failures stay queued and retry.
+ * Pull happens when a book is opened (progressFor); a Socket.IO listener applies progress made on other devices to Room (the player is not moved mid-playback). Inactive until server URL + token are set in Settings.
  */
 class AudiobookshelfSyncManager(
     private val local: SyncRepository, private val books: BookDao, private val client: AudiobookshelfClient,
-    private val settings: Settings, scope: CoroutineScope,
+    private val settings: Settings, private val scope: CoroutineScope, http: okhttp3.OkHttpClient,
 ) : SyncRepository by local {
     private val dirty = ConcurrentHashMap<String, ProgressEntity>()
     private val noMatch = ConcurrentHashMap.newKeySet<String>()
 
+    private val socket = AudiobookshelfWebSocketClient(http, client, { settings.absUrl }, { settings.absToken }, ::onRemote)
+
     init {
         scope.launch {
             while (isActive) {
+                runCatching { socket.ensure() }
                 runCatching { flush() }
-                delay(15_000)
+                delay(10_000)
+            }
+        }
+    }
+
+    /** Another device moved this book: store it in Room if it is newer and not just our own push echoing back. */
+    private fun onRemote(e: SocketIo.ItemProgress) {
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val b = books.books().first().firstOrNull { settings.absItem(it.id) == e.itemId } ?: return@runCatching
+                val l = local.progressFor(b.id)
+                if (l != null && kotlin.math.abs((e.remote.currentSec * 1000).toLong() - l.totalPositionMs) < 5_000) return@runCatching
+                apply(b.id, l, e.remote)
             }
         }
     }
@@ -61,13 +77,17 @@ class AudiobookshelfSyncManager(
     private suspend fun pull(bookId: String, l: ProgressEntity?): ProgressEntity? = withContext(Dispatchers.IO) {
         val item = itemFor(bookId) ?: return@withContext l
         val r = client.progress(item) ?: return@withContext l
+        apply(bookId, l, r)
+    }
+
+    private suspend fun apply(bookId: String, l: ProgressEntity?, r: AudiobookshelfClient.Remote): ProgressEntity? {
         val ms = (r.currentSec * 1000).toLong()
-        if (l != null && !AbsMerge.remoteWins(l.updatedAt, l.totalPositionMs, r.lastUpdateMs, ms)) return@withContext l
+        if (l != null && !AbsMerge.remoteWins(l.updatedAt, l.totalPositionMs, r.lastUpdateMs, ms)) return l
         val tracks = books.tracks(bookId)
-        val (idx, pos) = AbsMerge.locate(tracks.map { it.durationMs }, ms) ?: return@withContext l
+        val (idx, pos) = AbsMerge.locate(tracks.map { it.durationMs }, ms) ?: return l
         val total = tracks.sumOf { it.durationMs }
         local.applyRemote(ProgressEntity(bookId, idx, pos, ms, total, if (total > 0) (ms * 100 / total).toInt().coerceIn(0, 100) else 0, r.finished, r.lastUpdateMs, "abs"))
-        local.progressFor(bookId)
+        return local.progressFor(bookId)
     }
 
     private suspend fun flush() {
