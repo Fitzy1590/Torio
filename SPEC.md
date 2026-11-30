@@ -77,3 +77,23 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 ### US-12 Open-licence catalogues
 - Given a search, When LibriVox or Internet Archive return public-domain audio, Then results show direct MP3/M4B links and cover art through the same ranker.
 - Given a catalogue is down, When searching, Then an error row appears and other sources still show.
+
+## Phase 5 vote (pending)
+- [ ] Option A: Pure Audio Suite (harmonic exciter, chest-warmth tracker, 5-band linear-phase EQ up to +12 dB, speaker/Bluetooth output profiles, Pure Voice pill with crossfade, quality badge)
+- [ ] Option B: Basic equalizer only (no exciter, no profiles)
+
+## Phase 5 user stories (draft, applies if Option A wins; builds on US-5, US-6)
+### US-13 Harmonic exciter
+- Given the exciter is on, When a 8 kHz-lowpassed clip plays, Then energy above 8 kHz rises (2nd/3rd harmonics) by at most 6 dB relative to input and output never clips.
+- Given the exciter is off, When audio plays, Then output equals the chain without the stage (bit-exact in a test).
+### US-14 Warmth tracker + 5-band EQ
+- Given a voiced tone at 150 Hz, When it plays, Then the 120-250 Hz gain follows it; given silence or noise, Then gain returns to the static value within 500 ms.
+- Given the formant boost is set to +12 dB, When a sweep plays, Then group delay stays constant and output stays under 0 dBFS.
+### US-15 Output profile
+- Given the built-in speaker is the output, When playback starts, Then the Speaker profile is active; given a Bluetooth A2DP/LE device, Then the Earbud profile is active, and it switches within 1 s of the device changing, with no audible click.
+- Given the Earbud profile, When a mono clip plays, Then the stereo widening leaves it unchanged (mono-safe).
+- Given the Bluetooth codec cannot be read, When the badge shows, Then it names the output type only, not a codec.
+### US-16 Pure Voice pill + badge
+- Given the player is open, When the user taps "Pure Voice", Then isolation and the chain toggle with a 20-50 ms crossfade and the state is saved.
+- Given the chain is active, When the badge shows, Then it reads the real format (for example `32-bit float | 48 kHz`), and "unprocessed" with a reason when the chain failed or is off.
+- Phase 5 caveats: < 15 ms latency is not achievable (40-70 ms); NNAPI/Vulkan is unmeasured; 96 kHz and codec selection are out of scope.

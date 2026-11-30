@@ -18,3 +18,14 @@ paths:
 - Window is the Vorbis window (as DeepFilterNet), not Hann; fft 960, hop 480 (50% overlap). Latency is about (block+3) hops = 40-70 ms, not < 15 ms: the model needs 2 frames of look-ahead. Chain order: Resample48kProcessor -> neural isolator -> StudioAudioDSPChain.
 - Inference speed on a phone is unmeasured (x86 host: about 0.4-0.9 ms per 10 ms hop); read `msPerHop` on device before enabling by default.
 - Proof first: a failing C++/JVM test (OLA reconstruction error, phase continuity at frame joins) before any glitch fix.
+
+## Pure Audio suite (Phase 5, planned; not built)
+- Builds on the Phase 3 float chain; new stages go inside `StudioVoiceChain` (pure Kotlin, unit-tested) before any Android glue. Added order: HPF 80 Hz -> neural isolator -> warmth tracker 120-250 Hz -> exciter -> de-esser 5-8 kHz -> 5-band linear-phase EQ (formant +6.5..+12 dB) -> limiter.
+- Harmonic exciter: band-limit the 4-10 kHz region, apply a soft nonlinearity (2nd + 3rd harmonic), high-pass the result, mix at <= -24 dB. It adds energy that was never in the file, so keep it subtle, default OFF, and test that output never clips.
+- Chest warmth tracker: pitch estimate (autocorrelation, 80-300 Hz) steers the 120-250 Hz shelf; with no voiced frame the gain eases back to static. Must not add latency beyond the existing lookahead.
+- 96 kHz: not planned. Speaker and Bluetooth sinks run at 48 kHz or lower, so 96 kHz only costs CPU [UNCERTAIN: verify on the target device with `AudioTrack.getNativeOutputSampleRate`].
+- Output profile (`audio/bluetooth/BluetoothAudioOptimizer.kt`): pick Speaker or Earbud from `AudioManager.getDevices(GET_DEVICES_OUTPUTS)` (`TYPE_BUILTIN_SPEAKER`, `TYPE_BLUETOOTH_A2DP`, `TYPE_BLE_HEADSET`); re-evaluate via `AudioDeviceCallback`. Speaker = warmth + HPF + more compression. Earbud = formant boost + de-esser + stereo widening (mid/side, side gain <= +3 dB, mono-safe).
+- The active A2DP codec (LDAC/AAC/aptX/LC3) is NOT readable or settable by a normal app [UNCERTAIN: `BluetoothA2dp.getCodecStatus` is not public API; verify]. The optimizer therefore sizes the AudioTrack buffer per output type and shows the device type, never a codec name it cannot confirm.
+- Pure Voice toggle: master switch over the isolator + chain. Switching ramps a dry/wet mix over 20-50 ms (equal-power) so there is no click; state is saved in `Settings`.
+- Latency target < 15 ms is not achievable with DeepFilterNet3 (see above); the UI states the real figure.
+- NNAPI/Vulkan: CPU only today; NNAPI needs every op (GRU) supported or it falls back per-partition. Measure `msPerHop` with and without before enabling.

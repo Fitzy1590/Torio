@@ -140,3 +140,8 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 ## Release result (PR #7 merged to main)
 - [x] CI "Build APK" run #28 on merge commit aad482d: success. `assembleDebug` (NDK, CMake, libtorrent4j arm64) built on the GitHub runner in about 1m42s; APK upload and the GitHub release publish steps passed (tag should be `build-28`; release page not opened).
 - [ ] Still not device-tested: magnet streaming/download (libtorrent JNI load, metadata fetch, piece reads) and the Internet Archive source against the live site.
+
+## Phase 5 planning (docs only, no code)
+- [x] Audited CLAUDE.md, SPEC.md, FEATURE_PROGRESS.md, app/build.gradle.kts; extended `.claude/rules/audio-dsp.md`; SPEC.md US-13..US-16; `VOTING_CARD.html` + `.claude/VOTING_CARD.md`
+- [x] Already satisfied by Phases 3/4: float chain, HPF, de-esser, linear-phase FIR, limiter, native DFN3 isolator, Stop hook, deny rules, rules files. Not re-done.
+- [ ] Waiting on vote (A / B). `./gradlew check` not run (docs-only). Not done: opusplan/Haiku model routing (not settable from here)
