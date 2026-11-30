@@ -17,6 +17,7 @@ class AppContainer(app: Application) {
         com.fitzy.torio.net.AudiobookshelfClient(http, { settings.absUrl }, { settings.absToken }), settings,
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO),
     )
+    val torrent = com.fitzy.torio.torrent.TorrentStreamEngine(java.io.File(app.filesDir, "Audiobooks")) { settings.seedTorrents }
     /** bookId -> download percent (0-100) while a download is running. */
     val downloads = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Int>>(emptyMap())
 }

@@ -94,7 +94,7 @@ class Media3AudioService : MediaSessionService() {
                     ).toTypedArray()).build()
         }
         player = ExoPlayer.Builder(this, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DataSource.Factory { resolving.createDataSource() }))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DataSource.Factory { com.fitzy.torio.torrent.RoutingDataSource(resolving.createDataSource(), com.fitzy.torio.torrent.TorrentDataSource(c.torrent)) }))
             .setLoadControl(load)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true)
             .setHandleAudioBecomingNoisy(true)

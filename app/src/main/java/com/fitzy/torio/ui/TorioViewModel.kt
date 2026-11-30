@@ -150,7 +150,7 @@ class TorioViewModel(app: Application) : AndroidViewModel(app) {
     fun download(b: BookEntity) = DownloadWorker.enqueue(getApplication(), b.id)
 
     fun delete(b: BookEntity) = viewModelScope.launch(Dispatchers.IO) {
-        c.db.bookDao().tracks(b.id).forEach { it.localPath?.let { p -> File(p).delete() } }
+        c.db.bookDao().tracks(b.id).also { ts -> if (ts.any { it.remoteUrl.startsWith("torrent://") }) c.torrent.forget(b.id) }.forEach { it.localPath?.let { p -> File(p).delete() } }
         c.db.bookDao().deleteTracks(b.id); c.db.bookDao().deleteBook(b.id); c.db.progressDao().delete(b.id)
     }
 

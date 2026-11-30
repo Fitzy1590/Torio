@@ -128,3 +128,11 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 ## Phase 4 planning (docs only, no code)
 - [x] `.claude/rules/torrent-engine.md`, SPEC.md Phase 4 stories (US-10..US-12), `VOTING_CARD.html` + `.claude/VOTING_CARD.md`
 - [ ] Waiting on vote (A / B). Not done: model routing (opusplan/Haiku not settable from here)
+
+## Phase 4 (vote: Option A) - built with SDK 35; unit tests + `check` pass; NOT device-tested
+- [x] `torrent/`: `TorrentStreamEngine` (libtorrent4j 2.1.0-39, arm64; sequential download, audio files only, cached .torrent so restarts need no metadata fetch), `TorrentDataSource` + `RoutingDataSource` (Media3 reads `torrent://hash/file?m=magnet` straight from the downloading file, waits per piece, in-process, no port), `TorrentUri`/`PieceMath` pure helpers (7 JUnit tests)
+- [x] Paste a `magnet:` link into Search: one "Your magnet (direct)" row; Stream / Download / Add to library work. `DownloadWorker` handles `torrent://` tracks and sets `localPath` when complete; Delete removes the torrent and its data. Settings: "Keep seeding magnet downloads" (off: finished torrents leave the session)
+- [x] `search/InternetArchiveClient`: LibriVox collection, direct MP3 links, 4 JUnit tests on SYNTHETIC JSON (archive.org unreachable from the sandbox; endpoints unverified)
+- [x] Streamed magnets use the same player, Undo Jump, auto-rewind and DSP chain (no engine-specific audio code)
+- [ ] Not verified: libtorrent on a real device (JNI load, `fetchMagnet`, piece deadlines, disk read after `havePiece` with mmap I/O), startup speed on poorly seeded torrents, battery. APK +about 15 MB.
+- [ ] Deviations: no separate `LibraryRepository` class (kept in `BookRepository` + `DownloadWorker`); in-process data source instead of the localhost proxy first drafted. Search still needs a TorBox key before the Internet Archive source runs (existing gate); magnet rows work without it. Torrent streaming with no seeders stalls after 120 s per piece.
