@@ -97,3 +97,28 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 - Given the player is open, When the user taps "Pure Voice", Then isolation and the chain toggle with a 20-50 ms crossfade and the state is saved.
 - Given the chain is active, When the badge shows, Then it reads the real format (for example `32-bit float | 48 kHz`), and "unprocessed" with a reason when the chain failed or is off.
 - Phase 5 caveats: < 15 ms latency is not achievable (40-70 ms); NNAPI/Vulkan is unmeasured; 96 kHz and codec selection are out of scope.
+
+## Phase 6 (production hardening; brief given directly, no vote) - decisions made by default, revisit on request
+- Database file is `torio.db` (not `torio_db`); `TorioDatabase` lives in `data/Db.kt` and stays there (no new file).
+- SQLCipher artifact is `net.zetetic:sqlcipher-android` (the brief's `android-database-sqlcipher` is the older, deprecated line) with `SupportOpenHelperFactory`. Key: random 32 bytes held in `EncryptedSharedPreferences` (Keystore master key).
+- No loopback proxy: Phase 4 chose an in-process data source (no listening port, US-10). `StreamChapterParser` reads through `TorrentDataSource` ranges instead.
+- Logging uses Timber (new dependency), buffer off by default.
+- ABS socket: Socket.IO v4 over OkHttp WebSocket for incoming events; progress PUSH stays on REST every 10 s (the socket is not known to accept progress writes [UNCERTAIN]); "external pause/seek events" are not an ABS feature as far as known [UNCERTAIN], so only progress/session events from other clients are handled.
+- Bluetooth A2DP codec status is not readable by apps [UNCERTAIN]; the export lists output device types only.
+- Search groups are by provider (AudioBookBay, Full Length Audiobooks, TorBox cache); UI lives in `ui/Screens.kt` (no `ui/search/` split).
+
+## Phase 6 user stories
+### US-17 Encrypted database
+- Given an existing plain `torio.db`, When the app first launches after update, Then every book, track and progress row is copied into an encrypted DB, row counts match, and the plain file is deleted only after the check passes.
+- Given the migration fails or counts differ, When the app starts, Then the plain DB stays in use and the error is logged (no data loss).
+- Given a fresh install, When the app starts, Then the DB is created encrypted and the key is never written to logs.
+### US-18 Collapsible search groups
+- Given results from several providers, When shown, Then each provider has a header with its count; tapping toggles its rows with no animation; state lasts for the session.
+### US-19 Streaming M4B chapters
+- Given a magnet-streamed single M4B, When enough of `moov` has downloaded, Then chapters appear in the player before the download finishes; if `moov` is at the end and not yet present, chapters appear once it is.
+### US-20 ABS socket
+- Given a configured server, When playback runs, Then progress is pushed every 10 s over REST and `user_item_progress_updated` events from other devices update the local position when newer.
+- Given the socket drops, When it reconnects, Then it backs off and sync continues over REST meanwhile.
+### US-21 Diagnostics (completes US-9)
+- Given logging is OFF (default), When the app runs, Then Timber plants no tree and nothing is buffered.
+- Given the user taps Export, When it finishes, Then a zip in external cache holds device info, the redacted log, DSP/isolator/stream status and a DB integrity result, with keys, tokens, hashes and file paths redacted.
