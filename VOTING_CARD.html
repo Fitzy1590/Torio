@@ -1,32 +1,18 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Torio Voting Card</title>
+<title>Torio Phase 4 Voting Card</title>
 <style>
-:root{--bg:#0F172A;--panel:#16213a;--line:#25324d;--text:#E2E8F0;--mute:#94A3B8;--teal:#00F2FE;--em:#10B981;--amb:#F59E0B}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Inter,Outfit,system-ui,sans-serif;padding:24px 16px}
-main{max-width:760px;margin:0 auto}
-h1{font-size:22px;margin:0 0 4px}
-.sub{color:var(--mute);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;margin-bottom:24px}
-label.card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px;cursor:pointer;min-height:44px}
-label.card:has(input:checked){border-color:var(--teal)}
-.row{display:flex;gap:12px;align-items:flex-start}
-input{width:24px;height:24px;accent-color:var(--em);margin-top:2px;flex:none}
-.tag{font:600 12px "JetBrains Mono",monospace;color:var(--em);border:1px solid var(--em);border-radius:6px;padding:2px 8px;margin-left:8px}
-h2{font-size:17px;margin:0}
-p{margin:8px 0 0;color:var(--mute)}
-ul{margin:12px 0 0;padding-left:20px}
-li{margin:4px 0}
-.warn{border-left:3px solid var(--amb);padding:8px 12px;margin-top:16px;color:var(--text);background:#1b2540;border-radius:0 8px 8px 0;font-size:14px}
+:root{--bg:#0F172A;--card:#162033;--ink:#E6EDF7;--mute:#93A4BF;--teal:#00F2FE;--em:#10B981;--amber:#F59E0B}
+body{margin:0;padding:24px 16px;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+main{max-width:720px;margin:auto}h1{font:600 22px Outfit,Inter,sans-serif;margin:0 0 16px}
+.opt{background:var(--card);border:1px solid #243049;border-radius:12px;padding:16px;margin:12px 0;min-height:44px}
+.opt.rec{border-color:var(--em)}.tag{font:600 12px 'JetBrains Mono',monospace;color:var(--em)}
+.risk{color:var(--amber);font-size:14px}code{font-family:'JetBrains Mono',monospace;color:var(--teal)}
 </style></head><body><main>
-<h1>Torio Repository Update</h1>
-<div class="sub">com.fitzy.torio · Phase 3 vote</div>
-<label class="card"><div class="row"><input type="radio" name="v">
-<div><h2>Option A<span class="tag">RECOMMENDED</span></h2>
-<p>Ultimate Audiobook Suite: studio audio DSP, neural voice isolation, multi-source search with a 0-100 ranker, chapters, Undo Jump and Audiobookshelf sync.</p>
-<ul><li>32-bit float 48 kHz chain: 80 Hz high-pass, de-esser 5-8 kHz, chest warmth 120-250 Hz, linear-phase EQ with 2.5 kHz formant boost</li><li>DeepFilterNet3 (ONNX, native C++) with 50% Hann overlap-add</li><li>TorBox 3-query search + instant-cache check, Full Length Audiobooks scraper (Jsoup)</li><li>Ranker: cache 35, M4B chapters 25, metadata 20, bitrate 10, seeders 10</li><li>M4B chapters, 50-entry Undo Jump, Audiobookshelf 15 s sync, Gradle check hook</li></ul>
-<p>Extends the existing code; Phase 2 chapters, Undo Jump and REST sync are already built.</p></div></div></label>
-<label class="card"><div class="row"><input type="radio" name="v">
-<div><h2>Option B</h2><p>Basic audio player view only. Torio already has this, so B means no new features.</p></div></div></label>
-<div class="warn">Risks if A: the &lt; 15 ms neural latency is unverified, NNAPI/Vulkan support varies by device, the scraper depends on a site layout, and <code>./gradlew check</code> currently fails on old lint errors. Open: WebSocket vs REST, SQLCipher.</div>
+<h1>Torio Direct Magnet Engine (Phase 4)</h1>
+<div class="opt rec"><div class="tag">OPTION A · RECOMMENDED</div>
+<p>Direct magnet / .torrent engine (user-supplied links), sequential streaming through a localhost range proxy, library ingestion into <code>Audiobooks/</code>, plus LibriVox and Internet Archive sources.</p></div>
+<div class="opt"><div class="tag" style="color:var(--mute)">OPTION B</div>
+<p>Keep TorBox-only streaming and downloading. No change.</p></div>
+<p class="risk">Risks if A: new native dependency and APK size; slow start on poorly seeded torrents; not device-tested. Mirror rotation and Cloudflare header injection for existing scrapers are not included.</p>
 </main></body></html>

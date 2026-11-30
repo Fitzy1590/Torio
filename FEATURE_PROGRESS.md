@@ -119,3 +119,12 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Library/Player artwork uses ContentScale.Fit (uncropped); library thumbnail 104dp
 - [x] Browse tab removed (search covers ABB + FLA)
 - [ ] ABB/FLA CSS selectors are unverified against the live sites; not device-tested. `assembleDebug` passes.
+
+## Build env fix (cloud sandbox)
+- [x] `settings.gradle.kts` lists Google's Maven Central mirror (maven-central.storage-download.googleapis.com) before `mavenCentral()`: Maven Central returned random 404s through the sandbox proxy and Gradle cached them. `./gradlew assembleDebug` and `check` (online and `--offline`) pass with SDK 35.
+- [x] Default cloud environment now has a setup script that installs SDK 35 + build-tools 35.0.0 and writes `local.properties`. Not yet proven on a fresh container.
+- Note: `AudiobookBayScraper` / `FullLengthAudiobooksScraper` already exist from earlier phases. Mirror rotation and Cloudflare/anti-bot header injection for them were requested and declined; not built.
+
+## Phase 4 planning (docs only, no code)
+- [x] `.claude/rules/torrent-engine.md`, SPEC.md Phase 4 stories (US-10..US-12), `VOTING_CARD.html` + `.claude/VOTING_CARD.md`
+- [ ] Waiting on vote (A / B). Not done: model routing (opusplan/Haiku not settable from here)

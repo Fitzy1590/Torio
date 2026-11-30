@@ -61,3 +61,19 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 ### US-9 Diagnostics
 - Given diagnostics logging is OFF (default), When the app runs, Then no log file is written.
 - Given the user taps Export Diagnostic Package, When it completes, Then one .txt holds device info, state, and timestamped errors with keys/cookies shown as [REDACTED].
+
+## Phase 4 vote (pending)
+- [ ] Option A: Direct magnet engine (user-supplied magnets/.torrent, sequential streaming, localhost range proxy) + library ingestion into `Audiobooks/` + LibriVox / Internet Archive catalogue sources
+- [ ] Option B: Keep TorBox-only streaming/downloading (no change)
+
+## Phase 4 user stories (draft, applies if Option A wins)
+### US-10 Magnet streaming
+- Given a magnet link or .torrent file the user supplies, When they tap Stream, Then playback starts once the first pieces arrive while the rest keeps downloading in order.
+- Given the localhost proxy is running, When another device on the network connects, Then it is refused (bound to 127.0.0.1 only).
+- Given the user taps Stop, When the session ends, Then no seeding continues unless Settings allows it.
+### US-11 Library ingestion
+- Given a download finishes, When files are M4B/MP3, Then they sit under `Audiobooks/` and a book row with chapters (`chpl`/CUE) is in Room.
+- Given the same book already exists, When ingestion runs, Then it updates the row; progress is untouched.
+### US-12 Open-licence catalogues
+- Given a search, When LibriVox or Internet Archive return public-domain audio, Then results show direct MP3/M4B links and cover art through the same ranker.
+- Given a catalogue is down, When searching, Then an error row appears and other sources still show.
