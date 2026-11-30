@@ -109,12 +109,12 @@ private fun SourceCard(r: SourceResult, busy: Boolean, onStream: () -> Unit, onD
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(listOf("🔴", "🟡", "🟢")[r.health] + " " + when (r.provider) {
-                    Provider.TORBOX_CLOUD -> "⚡ TorBox Cloud"; Provider.TORBOX_SEARCH -> if (r.cached) "⚡ TorBox Cached" else "Torrent"; Provider.FULL_LENGTH -> "Full Length Audiobooks"; Provider.AUDIOBOOKBAY -> if (r.cached) "⚡ AudiobookBay (cached)" else "AudiobookBay"
+                    Provider.TORBOX_CLOUD -> "⚡ TorBox Cloud"; Provider.TORBOX_SEARCH -> if (r.cached) "⚡ TorBox Cached" else "Torrent"; Provider.FULL_LENGTH -> "Full Length Audiobooks"; Provider.AUDIOBOOKBAY -> if (r.cached) "⚡ AudiobookBay (cached)" else "AudiobookBay"; Provider.MAGNET -> "Your magnet (direct)"; Provider.ARCHIVE -> "Internet Archive (LibriVox)"
                 } + if (r.usenet) " · Usenet" else "", style = MaterialTheme.typography.labelLarge)
             }
             Text(r.title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 4.dp))
             val rate = if (r.bitrateKbps > 0) " | ${r.bitrateKbps}kbps" else ""
-            val health = when { r.provider == Provider.TORBOX_CLOUD -> "In your cloud"; r.cached -> "Instant"; r.seeders > 0 -> "${r.seeders} seeds"; else -> "Direct" }
+            val health = when { r.provider == Provider.MAGNET -> "Direct torrent"; r.provider == Provider.TORBOX_CLOUD -> "In your cloud"; r.cached -> "Instant"; r.seeders > 0 -> "${r.seeders} seeds"; else -> "Direct" }
             Text("${r.codec} | ${formatSize(r.sizeBytes)}$rate | $health", style = MaterialTheme.typography.bodySmall)
             FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (busy) CircularProgressIndicator(Modifier.size(32.dp)) else {
@@ -277,6 +277,7 @@ private fun SettingsScreen(vm: TorioViewModel) {
     var auto by remember { mutableStateOf(s.autoResume) }
     var autoUpd by remember { mutableStateOf(s.autoUpdate) }
     var studio by remember { mutableStateOf(s.studioDsp) }
+    var seed by remember { mutableStateOf(s.seedTorrents) }
     var neural by remember { mutableStateOf(s.neuralIsolate) }
     var absUrl by remember { mutableStateOf(s.absUrl) }
     var absTok by remember { mutableStateOf(s.absToken) }
@@ -299,6 +300,9 @@ private fun SettingsScreen(vm: TorioViewModel) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Auto-update on launch", Modifier.weight(1f)); Switch(autoUpd, { autoUpd = it; s.autoUpdate = it })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Keep seeding magnet downloads after they finish", Modifier.weight(1f)); Switch(seed, { seed = it; s.seedTorrents = it })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Studio voice chain (32-bit float, experimental; restart app)", Modifier.weight(1f)); Switch(studio, { studio = it; s.studioDsp = it })

@@ -80,6 +80,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("org.jsoup:jsoup:1.18.1")
+    implementation("org.libtorrent4j:libtorrent4j:2.1.0-39")
+    implementation("org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-39")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     ortAar("com.microsoft.onnxruntime:onnxruntime-android:1.22.0@aar")
     debugImplementation("androidx.compose.ui:ui-tooling")

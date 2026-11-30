@@ -46,6 +46,21 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                 }
                 report(0f)
                 runCatching { setForeground(foreground(label, ((n.toFloat() / all.size) * 100).toInt())) }
+                val tt = com.fitzy.torio.torrent.TorrentUri.parseTrack(t.remoteUrl)
+                if (tt != null) {
+                    c.torrent.ensureStarted(tt.hash, tt.magnet)
+                    var lastFrac = -1f; var lastMove = System.currentTimeMillis()
+                    while (!c.torrent.isFileComplete(tt.hash, tt.fileIndex)) {
+                        val frac = c.torrent.fileProgress(tt.hash, tt.fileIndex)
+                        if (frac != lastFrac) { lastFrac = frac; lastMove = System.currentTimeMillis() }
+                        else if (System.currentTimeMillis() - lastMove > 10 * 60_000L) error("Torrent stalled (no progress for 10 min)")
+                        report(frac)
+                        runCatching { setForeground(foreground(label, (((n + frac) / all.size) * 100).toInt())) }
+                        kotlinx.coroutines.delay(1000)
+                    }
+                    dao.setLocalPath(bookId, t.idx, c.torrent.layout(tt.hash, tt.fileIndex).file.absolutePath)
+                    continue
+                }
                 val url = if (t.remoteUrl.startsWith("torbox://")) {
                     torbox.resolve(android.net.Uri.parse(t.remoteUrl))
                 } else t.remoteUrl

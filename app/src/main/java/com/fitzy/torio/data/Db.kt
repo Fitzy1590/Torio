@@ -121,6 +121,10 @@ class Settings(ctx: Context) {
     var neuralIsolate: Boolean
         get() = sp.getBoolean("neural_isolate", false)
         set(v) = sp.edit().putBoolean("neural_isolate", v).apply()
+    /** Keep seeding a magnet after it finishes. Off by default: finished torrents leave the session. */
+    var seedTorrents: Boolean
+        get() = sp.getBoolean("seed_torrents", false)
+        set(v) = sp.edit().putBoolean("seed_torrents", v).apply()
     var skipSilence: Boolean
         get() = sp.getBoolean("skip_silence", false)
         set(v) = sp.edit().putBoolean("skip_silence", v).apply()
