@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Torio Phase 4 Voting Card</title>
+<title>Torio Phase 5 Voting Card</title>
 <style>
 :root{--bg:#0F172A;--card:#162033;--ink:#E6EDF7;--mute:#93A4BF;--teal:#00F2FE;--em:#10B981;--amber:#F59E0B}
 body{margin:0;padding:24px 16px;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
@@ -9,10 +9,10 @@ main{max-width:720px;margin:auto}h1{font:600 22px Outfit,Inter,sans-serif;margin
 .opt.rec{border-color:var(--em)}.tag{font:600 12px 'JetBrains Mono',monospace;color:var(--em)}
 .risk{color:var(--amber);font-size:14px}code{font-family:'JetBrains Mono',monospace;color:var(--teal)}
 </style></head><body><main>
-<h1>Torio Direct Magnet Engine (Phase 4)</h1>
+<h1>Torio Pure Audio &amp; Studio DSP Suite (Phase 5)</h1>
 <div class="opt rec"><div class="tag">OPTION A · RECOMMENDED</div>
-<p>Direct magnet / .torrent engine (user-supplied links), sequential streaming through a localhost range proxy, library ingestion into <code>Audiobooks/</code>, plus LibriVox and Internet Archive sources.</p></div>
+<p>32-bit float pipeline and neural voice isolator (already built) plus a harmonic exciter, chest-warmth tracker, 5-band linear-phase EQ, de-esser, speaker / Bluetooth output profiles, and a <code>Pure Voice</code> pill with a click-free crossfade and a <code>[32-bit float | 48 kHz]</code> badge.</p></div>
 <div class="opt"><div class="tag" style="color:var(--mute)">OPTION B</div>
-<p>Keep TorBox-only streaming and downloading. No change.</p></div>
-<p class="risk">Risks if A: new native dependency and APK size; slow start on poorly seeded torrents; not device-tested. Mirror rotation and Cloudflare header injection for existing scrapers are not included.</p>
+<p>Basic equalizer only. No exciter, no output profiles.</p></div>
+<p class="risk">Risks if A: latency is 40-70 ms, not under 15 ms; NNAPI/Vulkan speed is unmeasured; apps cannot read or set the Bluetooth codec (verify); the exciter synthesises detail rather than recovering it; not device-tested.</p>
 </main></body></html>

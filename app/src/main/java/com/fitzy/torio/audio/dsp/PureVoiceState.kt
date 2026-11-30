@@ -1,0 +1,18 @@
+package com.fitzy.torio.audio.dsp
+
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** Output type picked by [com.fitzy.torio.audio.bluetooth.BluetoothAudioOptimizer]. */
+enum class OutputProfile { SPEAKER, EARBUD }
+
+/** In-process switchboard between the UI / output detector and [StudioAudioDSPChain] (same process as the player service). */
+object PureVoiceState {
+    /** Master Pure Voice switch (crossfaded inside the chain). */
+    val enabled = MutableStateFlow(true)
+    @Volatile var profile = OutputProfile.EARBUD
+    @Volatile var exciter = false
+    /** e.g. "32-Bit Float | 48kHz"; null while the studio chain is not part of the audio pipeline. */
+    val badge = MutableStateFlow<String?>(null)
+    val profileFlow = MutableStateFlow(OutputProfile.EARBUD)
+    fun applyProfile(p: OutputProfile) { profile = p; profileFlow.value = p }
+}

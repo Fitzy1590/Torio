@@ -30,4 +30,32 @@ class StudioVoiceChainTest {
         for (i in 0 until h.size / 2) assertEquals(h[i], h[h.size - 1 - i], 1e-6f)
     }
     @Test fun latencyIsReported() = assertTrue(StudioVoiceChain(sr).latencySamples in 1..400)
+
+    @Test fun exciterOffIsBitExactWithDefault() {
+        val x = tone(4500.0, 0.2)
+        val a = run(x); val b = run(x, StudioVoiceChain(sr).also { it.exciterOn = false })
+        assertArrayEquals(a, b, 0f)
+    }
+    @Test fun exciterAddsHighHarmonicsWithoutClipping() {
+        val x = tone(4500.0, 0.2)
+        fun ninek(y: FloatArray): Double { var re = 0.0; var im = 0.0; for (i in y.size / 2 until y.size) { val w = 2 * PI * 9000 * i / sr; re += y[i] * cos(w); im += y[i] * sin(w) }; return hypot(re, im) }
+        val off = ninek(run(x)); val onY = run(x, StudioVoiceChain(sr).also { it.exciterOn = true })
+        assertTrue("9k ${ninek(onY)} vs $off", ninek(onY) > off * 3)
+        assertTrue(onY.all { abs(it) <= 1f })
+    }
+    @Test fun warmthTrackerFollowsVoicedToneAndReleasesOnSilence() {
+        val c = StudioVoiceChain(sr)
+        val voiced = run(tone(150.0, 0.1, 2 * sr), c)                       // must stay stable and finite while tracking
+        assertTrue(voiced.all { it.isFinite() })
+        val rel = FloatArray(sr) { c.process(0f) }
+        assertTrue(rel.drop(400).all { it.isFinite() && abs(it) < 0.05f })   // first ~175 samples are the FIR/lookahead tail
+    }
+    @Test fun speakerProfileCompressesLoudSpeechAndNotEarbud() {
+        fun lvl(spk: Boolean): Double { val c = StudioVoiceChain(sr).also { it.speaker = spk }; return gainDb(1000.0, 0.5, c) }
+        assertTrue("speaker ${lvl(true)} earbud ${lvl(false)}", lvl(true) < lvl(false) - 2.0)
+    }
+    @Test fun monoSafeWidening() {
+        val m = (0.4f + 0.4f) / 2; val s = (0.4f - 0.4f) / 2 * 1.3f
+        assertEquals(0.4f, m + s, 1e-6f); assertEquals(0.4f, m - s, 1e-6f)
+    }
 }

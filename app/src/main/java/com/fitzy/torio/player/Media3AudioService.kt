@@ -31,6 +31,7 @@ class Media3AudioService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var saver: Job? = null
     private var pausedAt = 0L
+    private var btOptimizer: com.fitzy.torio.audio.bluetooth.BluetoothAudioOptimizer? = null
     private var sleep: SleepTimer? = null
     private var sleepJob: Job? = null
     private val shake = ShakeDetector()
@@ -81,12 +82,18 @@ class Media3AudioService : MediaSessionService() {
             .setBackBuffer(60_000, true)
             .build()
 
+        com.fitzy.torio.audio.dsp.PureVoiceState.enabled.value = c.settings.pureVoice
+        com.fitzy.torio.audio.dsp.PureVoiceState.exciter = c.settings.exciter
+        btOptimizer = com.fitzy.torio.audio.bluetooth.BluetoothAudioOptimizer(this).also { it.start() }
         val studio = c.settings.studioDsp; val neural = c.settings.neuralIsolate; val floatPath = studio || neural
         val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean) =
                 if (!floatPath) super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
                 else androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setEnableFloatOutput(true)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    // Earbuds/Bluetooth: bigger AudioTrack buffer (min 400 ms vs 250 ms default) against underruns on a lossy link. Unmeasured.
+                    .setAudioTrackBufferSizeProvider(androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider.Builder()
+                        .setMinPcmBufferDurationUs(if (com.fitzy.torio.audio.dsp.PureVoiceState.profile == com.fitzy.torio.audio.dsp.OutputProfile.EARBUD) 400_000 else 250_000).build())
                     .setAudioProcessors(listOfNotNull(
                         com.fitzy.torio.audio.dsp.Resample48kProcessor(),
                         if (neural) com.fitzy.torio.audio.dsp.NeuralVoiceIsolatorProcessor(applicationContext) else null,
@@ -178,7 +185,7 @@ class Media3AudioService : MediaSessionService() {
     override fun onDestroy() {
         runBlocking { withTimeoutOrNull(500) { saveNow() } }
         sleepJob?.cancel(); getSystemService(android.hardware.SensorManager::class.java).unregisterListener(shakeListener)
-        scope.cancel(); dsp.release()
+        scope.cancel(); dsp.release(); btOptimizer?.stop()
         session?.release(); player.release(); session = null
         super.onDestroy()
     }

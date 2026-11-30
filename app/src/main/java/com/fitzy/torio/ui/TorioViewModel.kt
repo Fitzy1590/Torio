@@ -39,6 +39,9 @@ class TorioViewModel(app: Application) : AndroidViewModel(app) {
     private val c = (app as TorioApp).container
     private val repo = BookRepository(c)
     val player = PlayerConnection(app, c)
+    /** Pure Voice needs the studio chain in the pipeline (read at service start). */
+    val studioAvailable get() = c.settings.studioDsp
+    fun setPureVoice(on: Boolean) { c.settings.pureVoice = on; com.fitzy.torio.audio.dsp.PureVoiceState.enabled.value = on }
     val settings = c.settings
 
     private val _search = MutableStateFlow(SearchState())
