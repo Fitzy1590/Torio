@@ -158,3 +158,6 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 
 ## Phase 7 revision
 - User rejected the glass/monospace Black & Gold card. New vote: 1 Editorial Library (rec), 2 Cinematic Cover, 3 Quiet Matte, 4 Vinyl & Brass; no monospace fonts. US-22..US-27 apply with the chosen style; badges become dots + plain text.
+
+## Phase 7 status
+- All four styles built as user-selectable themes in Settings (colour, shape, title font only). User chose "build all 4" instead of voting one.

@@ -1,7 +1,11 @@
 package com.fitzy.torio.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
@@ -33,7 +37,8 @@ private enum class Tab(val label: String) { Search("Search"), Library("Library")
 
 @Composable
 fun TorioRoot(vm: TorioViewModel) {
-    MaterialTheme(colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+    val theme by vm.theme.collectAsStateWithLifecycle()
+    TorioMaterialTheme(theme) {
         var tab by remember { mutableStateOf(Tab.Search) }
         val upd by vm.update.collectAsStateWithLifecycle()
         val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -43,7 +48,12 @@ fun TorioRoot(vm: TorioViewModel) {
         }
         val p by vm.player.ui.collectAsStateWithLifecycle()
         LaunchedEffect(p.bookId) { if (p.bookId != null && tab == Tab.Search && p.isPlaying) { /* stay */ } }
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (theme == TorioTheme.Cinematic && p.coverUrl != null) AsyncImage(p.coverUrl, null, contentScale = ContentScale.Crop,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xB0000000), androidx.compose.ui.graphics.BlendMode.Darken),
+            modifier = Modifier.fillMaxSize().blur(48.dp))
         Scaffold(
+            containerColor = if (theme == TorioTheme.Cinematic && p.coverUrl != null) Color.Transparent else MaterialTheme.colorScheme.background,
             bottomBar = {
                 Column {
                     if (p.bookId != null && tab != Tab.Player) MiniPlayer(p, vm) { tab = Tab.Player }
@@ -66,6 +76,7 @@ fun TorioRoot(vm: TorioViewModel) {
                     Tab.Settings -> SettingsScreen(vm)
                 }
             }
+        }
         }
     }
 }
@@ -303,7 +314,13 @@ private fun SettingsScreen(vm: TorioViewModel) {
     val upd by vm.update.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val cur by vm.theme.collectAsStateWithLifecycle()
+    Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Theme", style = MaterialTheme.typography.titleMedium)
+        Text(cur.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(TorioTheme.entries) { t -> FilterChip(cur == t, { vm.setTheme(t) }, label = { Text(t.label) }, modifier = Modifier.heightIn(min = 48.dp)) }
+        }
         OutlinedTextField(key, { key = it; s.torboxKey = it }, label = { Text("TorBox API key") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
         OutlinedTextField(absUrl, { absUrl = it; s.absUrl = it }, label = { Text("Audiobookshelf server (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())

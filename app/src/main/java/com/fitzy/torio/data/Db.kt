@@ -132,6 +132,9 @@ class Settings(ctx: Context) {
     var seedTorrents: Boolean
         get() = sp.getBoolean("seed_torrents", false)
         set(v) = sp.edit().putBoolean("seed_torrents", v).apply()
+    var uiTheme: String
+        get() = sp.getString("ui_theme", "Editorial") ?: "Editorial"
+        set(v) = sp.edit().putString("ui_theme", v).apply()
     var skipSilence: Boolean
         get() = sp.getBoolean("skip_silence", false)
         set(v) = sp.edit().putBoolean("skip_silence", v).apply()

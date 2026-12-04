@@ -170,3 +170,8 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 
 ## Phase 7 revision
 - [x] New 4-style `VOTING_CARD.html` (no monospace). [ ] Waiting on vote 1-4 / mix. Docs only.
+
+## Phase 7 build: 4 selectable themes (Kotlin compiles; NOT device-tested)
+- [x] `ui/Theme.kt`: Editorial Library (default), Cinematic Cover, Quiet Matte, Vinyl & Brass as Material colour schemes, shapes and serif/sans titles; `Settings.uiTheme`; Settings screen chip row "Theme"; Settings screen now scrolls
+- [x] Cinematic: blurred, darkened cover behind the app (blur works on Android 12+ only; older shows plain dark)
+- [ ] Not done: bundled fonts (system Serif/SansSerif used), round record cover for Vinyl, bento Library layout, dual-timeline pill redesign, live spectrum, launcher icon, per-theme screen layouts. Colours/shapes only.
