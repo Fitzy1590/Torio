@@ -174,7 +174,7 @@ private fun LibraryScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
                 val p = prog[b.id]
                 Card(Modifier.fillMaxWidth().clickable { vm.play(b); goPlayer() }) {
                   Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(Modifier.size(104.dp).clip(MaterialTheme.shapes.small), tonalElevation = 4.dp) {
+                    Surface(Modifier.size(if (b.id == shown.first().id) 152.dp else 104.dp).clip(MaterialTheme.shapes.small), tonalElevation = 4.dp) {
                         if (b.coverUrl != null) AsyncImage(b.coverUrl, "Cover", contentScale = ContentScale.Fit)
                         else Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Headphones, null, Modifier.size(32.dp)) }
                     }
@@ -221,7 +221,7 @@ private fun PlayerScreen(vm: TorioViewModel) {
     val ci = com.fitzy.torio.audio.M4bChapterParser.indexAt(p.chapters, p.bookPositionMs)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-            Surface(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = false).clip(RoundedCornerShape(20.dp)), tonalElevation = 4.dp) {
+            Surface(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = false).clip(if (LocalTorioTheme.current == TorioTheme.Vinyl) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(20.dp)), tonalElevation = 4.dp) {
                 if (p.coverUrl != null) AsyncImage(p.coverUrl, "Cover", contentScale = ContentScale.Fit)
                 else Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Headphones, null, Modifier.size(96.dp)) }
             }

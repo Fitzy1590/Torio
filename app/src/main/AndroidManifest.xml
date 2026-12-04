@@ -14,7 +14,7 @@
         android:name=".TorioApp"
         android:allowBackup="false"
         android:label="Torio"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.Torio">
         <activity

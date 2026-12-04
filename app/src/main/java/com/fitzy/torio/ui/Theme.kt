@@ -41,6 +41,8 @@ private fun TorioTheme.shapes() = when (this) {
     TorioTheme.Vinyl -> Shapes(RoundedCornerShape(12.dp), RoundedCornerShape(12.dp), RoundedCornerShape(16.dp), RoundedCornerShape(24.dp), RoundedCornerShape(32.dp))
 }
 
+val LocalTorioTheme = androidx.compose.runtime.staticCompositionLocalOf { TorioTheme.Editorial }
+
 @Composable
 fun TorioMaterialTheme(theme: TorioTheme, content: @Composable () -> Unit) {
     val base = Typography()
@@ -48,5 +50,7 @@ fun TorioMaterialTheme(theme: TorioTheme, content: @Composable () -> Unit) {
     fun TextStyle.t() = copy(fontFamily = f)
     val typo = base.copy(headlineLarge = base.headlineLarge.t(), headlineMedium = base.headlineMedium.t(), headlineSmall = base.headlineSmall.t(),
         titleLarge = base.titleLarge.t(), titleMedium = base.titleMedium.t(), titleSmall = base.titleSmall.t())
-    MaterialTheme(colorScheme = theme.colors(), shapes = theme.shapes(), typography = typo, content = content)
+    MaterialTheme(colorScheme = theme.colors(), shapes = theme.shapes(), typography = typo) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalTorioTheme provides theme, content = content)
+    }
 }

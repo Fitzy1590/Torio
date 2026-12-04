@@ -175,3 +175,8 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] `ui/Theme.kt`: Editorial Library (default), Cinematic Cover, Quiet Matte, Vinyl & Brass as Material colour schemes, shapes and serif/sans titles; `Settings.uiTheme`; Settings screen chip row "Theme"; Settings screen now scrolls
 - [x] Cinematic: blurred, darkened cover behind the app (blur works on Android 12+ only; older shows plain dark)
 - [ ] Not done: bundled fonts (system Serif/SansSerif used), round record cover for Vinyl, bento Library layout, dual-timeline pill redesign, live spectrum, launcher icon, per-theme screen layouts. Colours/shapes only.
+
+## Phase 7 build 2 (check passes; NOT device-tested)
+- [x] Launcher icon: supplied black/gold art as adaptive icon (Grok watermark cropped out); old indigo icon removed
+- [x] Vinyl theme: round player cover; Library: current/first book gets a larger 152 dp cover
+- [ ] Still not done: bundled fonts, true bento library grid + All Books/Finished filters, live 5-band spectrum, dual-pill redesign, tablet two-pane layout, assembleDebug (native) not run here
