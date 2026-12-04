@@ -180,3 +180,8 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Launcher icon: supplied black/gold art as adaptive icon (Grok watermark cropped out); old indigo icon removed
 - [x] Vinyl theme: round player cover; Library: current/first book gets a larger 152 dp cover
 - [ ] Still not done: bundled fonts, true bento library grid + All Books/Finished filters, live 5-band spectrum, dual-pill redesign, tablet two-pane layout, assembleDebug (native) not run here
+
+## Phase 7 build 3: fonts + bento library (check passes; NOT device-tested)
+- [x] Bundled variable fonts, SIL OFL 1.1, latin subset, converted from @fontsource-variable 5.3.0 (`res/font/*_var.ttf`, licences in `assets/licenses/`): Inter (body, all themes), Fraunces (Editorial titles), Outfit (Cinematic titles), Lora (Vinyl titles), Matte titles = Inter. About 340 KB total.
+- [x] Library: filters All books / In progress / Downloaded / Finished; first book is a full-width hero card, the rest are cover tiles in an adaptive grid (160 dp min, so tablets and the Fold get more columns)
+- [ ] Not done: live 5-band spectrum (needs a new audio processor), dedicated two-pane tablet layout, `assembleDebug` native build, in-app OFL licence screen

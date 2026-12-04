@@ -5,7 +5,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import com.fitzy.torio.R
 import androidx.compose.ui.unit.dp
 
 /** The four selectable looks. Stored by name in Settings.uiTheme. Fonts are system families (no bundled fonts yet). */
@@ -32,7 +36,17 @@ private fun TorioTheme.colors() = when (this) {
     TorioTheme.Vinyl -> scheme(0xFF15110C, 0xFF241C13, 0xFF30261A, 0xFFF1E6D0, 0xFFA39475, 0xFFC79A4A)
 }
 
-private fun TorioTheme.titleFont() = when (this) { TorioTheme.Editorial, TorioTheme.Vinyl -> FontFamily.Serif; else -> FontFamily.SansSerif }
+/** Bundled variable fonts (SIL OFL 1.1, latin subset; licences in assets/licenses). Needs API 26+ (minSdk). */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun variable(res: Int) = FontFamily(listOf(400, 500, 600, 700).map {
+    Font(res, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it)))
+})
+private val Inter = variable(R.font.inter_var)
+private val Fraunces = variable(R.font.fraunces_var)
+private val Lora = variable(R.font.lora_var)
+private val Outfit = variable(R.font.outfit_var)
+
+private fun TorioTheme.titleFont() = when (this) { TorioTheme.Editorial -> Fraunces; TorioTheme.Vinyl -> Lora; TorioTheme.Cinematic -> Outfit; TorioTheme.Matte -> Inter }
 
 private fun TorioTheme.shapes() = when (this) {
     TorioTheme.Editorial -> Shapes(RoundedCornerShape(8.dp), RoundedCornerShape(8.dp), RoundedCornerShape(12.dp), RoundedCornerShape(16.dp), RoundedCornerShape(24.dp))
@@ -47,9 +61,13 @@ val LocalTorioTheme = androidx.compose.runtime.staticCompositionLocalOf { TorioT
 fun TorioMaterialTheme(theme: TorioTheme, content: @Composable () -> Unit) {
     val base = Typography()
     val f = theme.titleFont()
+    fun TextStyle.b() = copy(fontFamily = Inter)
     fun TextStyle.t() = copy(fontFamily = f)
-    val typo = base.copy(headlineLarge = base.headlineLarge.t(), headlineMedium = base.headlineMedium.t(), headlineSmall = base.headlineSmall.t(),
-        titleLarge = base.titleLarge.t(), titleMedium = base.titleMedium.t(), titleSmall = base.titleSmall.t())
+    val typo = base.copy(displayLarge = base.displayLarge.t(), displayMedium = base.displayMedium.t(), displaySmall = base.displaySmall.t(),
+        headlineLarge = base.headlineLarge.t(), headlineMedium = base.headlineMedium.t(), headlineSmall = base.headlineSmall.t(),
+        titleLarge = base.titleLarge.t(), titleMedium = base.titleMedium.t(), titleSmall = base.titleSmall.t(),
+        bodyLarge = base.bodyLarge.b(), bodyMedium = base.bodyMedium.b(), bodySmall = base.bodySmall.b(),
+        labelLarge = base.labelLarge.b(), labelMedium = base.labelMedium.b(), labelSmall = base.labelSmall.b())
     MaterialTheme(colorScheme = theme.colors(), shapes = theme.shapes(), typography = typo) {
         androidx.compose.runtime.CompositionLocalProvider(LocalTorioTheme provides theme, content = content)
     }

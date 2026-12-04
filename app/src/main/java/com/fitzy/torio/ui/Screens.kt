@@ -9,6 +9,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -160,18 +164,30 @@ private fun LibraryScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
     val cur by vm.player.ui.collectAsStateWithLifecycle()
     val dl by vm.downloads.collectAsStateWithLifecycle()
     var section by remember { mutableIntStateOf(0) }
-    val names = listOf("In progress", "Downloaded", "Finished")
+    val names = listOf("All books", "In progress", "Downloaded", "Finished")
     val shown = books.filter { b ->
         val p = prog[b.id]
-        when (section) { 0 -> p != null && !p.finished || (p == null && !b.downloaded)
-            1 -> b.downloaded; else -> p?.finished == true }
+        when (section) { 0 -> true; 1 -> p != null && !p.finished || (p == null && !b.downloaded)
+            2 -> b.downloaded; else -> p?.finished == true }
     }
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = section) { names.forEachIndexed { i, n -> Tab(section == i, { section = i }, text = { Text(n) }) } }
         if (shown.isEmpty()) Text("Nothing here yet.", Modifier.padding(24.dp))
-        LazyColumn(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(shown, key = { it.id }) { b ->
+        LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(shown, key = { it.id }, span = { b -> GridItemSpan(if (b.id == shown.first().id) maxLineSpan else 1) }) { b ->
                 val p = prog[b.id]
+                if (b.id != shown.first().id) {
+                    Column(Modifier.clickable { vm.play(b); goPlayer() }) {
+                        Surface(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium), tonalElevation = 4.dp) {
+                            if (b.coverUrl != null) AsyncImage(b.coverUrl, "Cover", contentScale = ContentScale.Crop)
+                            else Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Headphones, null, Modifier.size(32.dp)) }
+                        }
+                        Text(b.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                        Text(if (b.downloaded) "Offline" else "Streaming", style = MaterialTheme.typography.labelSmall, color = if (b.downloaded) Hud.Emerald else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (p != null) LinearProgressIndicator(progress = { (if (p.finished) 100 else p.percent) / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    }
+                    return@items
+                }
                 Card(Modifier.fillMaxWidth().clickable { vm.play(b); goPlayer() }) {
                   Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(Modifier.size(if (b.id == shown.first().id) 152.dp else 104.dp).clip(MaterialTheme.shapes.small), tonalElevation = 4.dp) {
