@@ -162,3 +162,8 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] `sync/AudiobookshelfWebSocketClient` (Socket.IO v4 listener, backoff) + manager: 10 s heartbeat, remote progress stored in Room
 - [ ] Not verified: `sqlcipher_export` path on a phone (rawExecSQL with SELECT is recalled, not confirmed), ABS event shape, libtorrent partial reads, APK size (+SQLCipher native libs)
 - [ ] Not done / declined: loopback proxy (conflicts with US-10), ABS remote pause/seek, Bluetooth codec status, model routing (opusplan/Haiku not settable here), Stop hook uses the repo's existing `./gradlew check --offline` form
+
+## Phase 7 planning (Black & Gold UI; docs + mockup only, no code)
+- [x] Audited CLAUDE.md, SPEC.md, FEATURE_PROGRESS.md, `.claude/settings.json`, `ui/` (Screens.kt, PureVoiceHud.kt), `res/` (indigo placeholder icon)
+- [x] SPEC.md US-22..US-27 + defaults, `.claude/rules/ui-hud.md` Phase 7 section, `VOTING_CARD.html`, `.claude/VOTING_CARD.md`
+- [ ] Waiting on vote: Option A (Black & Gold) / Option B (M3 dynamic). `./gradlew check` not run (docs-only). Not done: opusplan/Haiku routing.

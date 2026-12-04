@@ -1,6 +1,5 @@
-# Voting Card: Torio Pure Audio & Studio DSP Suite (Phase 5)
-- [ ] **Option A [RECOMMENDED]**: 32-bit float pipeline (built) + neural isolator (built) + harmonic exciter + chest-warmth tracker + 5-band linear-phase EQ + de-esser + speaker/Bluetooth output profiles + Pure Voice pill with crossfade + quality badge
-- [ ] **Option B**: Basic equalizer only (no exciter, no output profiles)
+# Voting Card: Torio Sleek Black & Gold UI Update (Phase 7)
+- [ ] **Option A [RECOMMENDED]**: Obsidian canvas (`#05070A`) + Champagne Gold (`#D4AF37` / `#FFD700`) + translucent glass cards with gold specular borders + dual-timeline gold scrubber + Voice Boost and Undo Jump pills + bento library + 44 dp targets + 8 dp grid + 0 ms navigation
+- [ ] **Option B**: Material 3 dynamic colour scheme (system adaptive), no brand palette
 
-Already built in Phases 3 and 4: float chain, HPF, de-esser, 2.5 kHz linear-phase FIR, soft limiter, DeepFilterNet3 C++ isolator.
-Risks if A: latency is 40-70 ms, not < 15 ms [ESTABLISHED, model look-ahead]; NNAPI/Vulkan speed unmeasured [UNKNOWN]; the active Bluetooth codec cannot be read or set by an app [UNCERTAIN, verify]; exciter output is synthesised, not recovered detail; nothing is device-tested.
+Mockup: `VOTING_CARD.html`. Conflicts and defaults (boost +3.5 vs +6.5 dB, undo 8 s vs 5 s, speed max 3.5x, no live backdrop blur in Compose, file split, spectrum needs a new audio tap, icon watermark) are listed at the bottom of the mockup and in SPEC.md Phase 7.
