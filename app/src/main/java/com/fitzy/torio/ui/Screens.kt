@@ -1,10 +1,18 @@
 package com.fitzy.torio.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -33,7 +41,8 @@ private enum class Tab(val label: String) { Search("Search"), Library("Library")
 
 @Composable
 fun TorioRoot(vm: TorioViewModel) {
-    MaterialTheme(colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+    val theme by vm.theme.collectAsStateWithLifecycle()
+    TorioMaterialTheme(theme) {
         var tab by remember { mutableStateOf(Tab.Search) }
         val upd by vm.update.collectAsStateWithLifecycle()
         val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -43,7 +52,12 @@ fun TorioRoot(vm: TorioViewModel) {
         }
         val p by vm.player.ui.collectAsStateWithLifecycle()
         LaunchedEffect(p.bookId) { if (p.bookId != null && tab == Tab.Search && p.isPlaying) { /* stay */ } }
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (theme == TorioTheme.Cinematic && p.coverUrl != null) AsyncImage(p.coverUrl, null, contentScale = ContentScale.Crop,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xB0000000), androidx.compose.ui.graphics.BlendMode.Darken),
+            modifier = Modifier.fillMaxSize().blur(48.dp))
         Scaffold(
+            containerColor = if (theme == TorioTheme.Cinematic && p.coverUrl != null) Color.Transparent else MaterialTheme.colorScheme.background,
             bottomBar = {
                 Column {
                     if (p.bookId != null && tab != Tab.Player) MiniPlayer(p, vm) { tab = Tab.Player }
@@ -66,6 +80,7 @@ fun TorioRoot(vm: TorioViewModel) {
                     Tab.Settings -> SettingsScreen(vm)
                 }
             }
+        }
         }
     }
 }
@@ -149,21 +164,33 @@ private fun LibraryScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
     val cur by vm.player.ui.collectAsStateWithLifecycle()
     val dl by vm.downloads.collectAsStateWithLifecycle()
     var section by remember { mutableIntStateOf(0) }
-    val names = listOf("In progress", "Downloaded", "Finished")
+    val names = listOf("All books", "In progress", "Downloaded", "Finished")
     val shown = books.filter { b ->
         val p = prog[b.id]
-        when (section) { 0 -> p != null && !p.finished || (p == null && !b.downloaded)
-            1 -> b.downloaded; else -> p?.finished == true }
+        when (section) { 0 -> true; 1 -> p != null && !p.finished || (p == null && !b.downloaded)
+            2 -> b.downloaded; else -> p?.finished == true }
     }
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = section) { names.forEachIndexed { i, n -> Tab(section == i, { section = i }, text = { Text(n) }) } }
         if (shown.isEmpty()) Text("Nothing here yet.", Modifier.padding(24.dp))
-        LazyColumn(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(shown, key = { it.id }) { b ->
+        LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(shown, key = { it.id }, span = { b -> GridItemSpan(if (b.id == shown.first().id) maxLineSpan else 1) }) { b ->
                 val p = prog[b.id]
+                if (b.id != shown.first().id) {
+                    Column(Modifier.clickable { vm.play(b); goPlayer() }) {
+                        Surface(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium), tonalElevation = 4.dp) {
+                            if (b.coverUrl != null) AsyncImage(b.coverUrl, "Cover", contentScale = ContentScale.Crop)
+                            else Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Headphones, null, Modifier.size(32.dp)) }
+                        }
+                        Text(b.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                        Text(if (b.downloaded) "Offline" else "Streaming", style = MaterialTheme.typography.labelSmall, color = if (b.downloaded) Hud.Emerald else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (p != null) LinearProgressIndicator(progress = { (if (p.finished) 100 else p.percent) / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    }
+                    return@items
+                }
                 Card(Modifier.fillMaxWidth().clickable { vm.play(b); goPlayer() }) {
                   Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(Modifier.size(104.dp).clip(MaterialTheme.shapes.small), tonalElevation = 4.dp) {
+                    Surface(Modifier.size(if (b.id == shown.first().id) 152.dp else 104.dp).clip(MaterialTheme.shapes.small), tonalElevation = 4.dp) {
                         if (b.coverUrl != null) AsyncImage(b.coverUrl, "Cover", contentScale = ContentScale.Fit)
                         else Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Headphones, null, Modifier.size(32.dp)) }
                     }
@@ -210,7 +237,7 @@ private fun PlayerScreen(vm: TorioViewModel) {
     val ci = com.fitzy.torio.audio.M4bChapterParser.indexAt(p.chapters, p.bookPositionMs)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-            Surface(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = false).clip(RoundedCornerShape(20.dp)), tonalElevation = 4.dp) {
+            Surface(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = false).clip(if (LocalTorioTheme.current == TorioTheme.Vinyl) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(20.dp)), tonalElevation = 4.dp) {
                 if (p.coverUrl != null) AsyncImage(p.coverUrl, "Cover", contentScale = ContentScale.Fit)
                 else Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Headphones, null, Modifier.size(96.dp)) }
             }
@@ -303,7 +330,13 @@ private fun SettingsScreen(vm: TorioViewModel) {
     val upd by vm.update.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val cur by vm.theme.collectAsStateWithLifecycle()
+    Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Theme", style = MaterialTheme.typography.titleMedium)
+        Text(cur.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(TorioTheme.entries) { t -> FilterChip(cur == t, { vm.setTheme(t) }, label = { Text(t.label) }, modifier = Modifier.heightIn(min = 48.dp)) }
+        }
         OutlinedTextField(key, { key = it; s.torboxKey = it }, label = { Text("TorBox API key") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
         OutlinedTextField(absUrl, { absUrl = it; s.absUrl = it }, label = { Text("Audiobookshelf server (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())

@@ -130,3 +130,34 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 - [x] US-20 ABS socket listener + 10 s REST push (frame parsing tested; not run against a real server)
 - [x] US-21 diagnostics export (redactor tested; export not run on a device)
 - Deviations: ABS remote pause/seek events and socket-side progress push are not implemented (not known to exist in ABS); the player is not moved when another device updates progress; Bluetooth codec status is not collectable; one-line Timber calls exist only where added (log is mostly empty until more code logs through Timber).
+
+## Phase 7 vote (Black & Gold UI; docs/mockup only, no code yet)
+- [ ] Option A: Sleek Black & Gold bento (obsidian canvas, champagne gold, glass cards, dual-timeline scrubber, Voice Boost + Undo Jump pills, 44 dp targets, 8 dp grid, 0 ms navigation)
+- [ ] Option B: Material 3 dynamic colour (system adaptive)
+
+## Phase 7 user stories (draft, applies if Option A wins)
+### US-22 Theme
+- Given any screen, When drawn, Then colours come from theme tokens (Jet #05070A, Obsidian #0B0E14, Gold #D4AF37/#FFD700, glass 75%, gold edge 20%) and no screen holds a hex literal.
+- Given a launcher icon, When installed, Then it is the supplied black/gold art with the "Grok" watermark cropped out.
+### US-23 Player HUD
+- Given a book plays, When the player opens, Then artwork has a gold halo, the scrubber toggles Chapter / Whole book, and every control is >= 44 dp.
+- Given Voice Boost is tapped, Then the narrator boost toggles in one tap (value unchanged from Settings, default +3.5 dB).
+- Given a seek > 5 s, Then Undo Jump shows 8 s (existing US-3; the brief's 5 s is not adopted unless you say so).
+### US-24 Library bento
+- Given a current book, When the library opens, Then it is the large hero card with progress %, time left and sync badge; filters are All Books / Downloaded / In Progress / Finished.
+### US-25 Search
+- Given results, Then provider filter badges and a 0-100 score badge show; groups stay collapsible (US-18).
+### US-26 Audio settings
+- Given Settings is open, Then a live 5-band spectrum runs; when closed, no FFT runs. Voice boost slider 0-12 dB, skip-silence toggle, ABS status badge.
+### US-27 Adaptive + motion
+- Given a Fold or tablet width (>= 600 dp), Then the layout uses two panes; given tab switches, Then there is no animation.
+
+## Phase 7 decisions by default (user may override)
+- Boost stays +3.5 dB (shipped value) not +6.5; undo 8 s not 5 s; speed max 3.5x not 3.0x; no live backdrop blur (not in Compose); the four requested UI files are created by splitting `Screens.kt`; spectrum is a new AudioProcessor active only while Settings is open [UNCERTAIN: CPU cost unmeasured].
+- Model routing (opusplan / Haiku) is not settable from this session; Stop hook and deny rules already exist in `.claude/settings.json` (the brief's `| head || exit 2` form never fails, so the existing form is kept).
+
+## Phase 7 revision
+- User rejected the glass/monospace Black & Gold card. New vote: 1 Editorial Library (rec), 2 Cinematic Cover, 3 Quiet Matte, 4 Vinyl & Brass; no monospace fonts. US-22..US-27 apply with the chosen style; badges become dots + plain text.
+
+## Phase 7 status
+- All four styles built as user-selectable themes in Settings (colour, shape, title font only). User chose "build all 4" instead of voting one.

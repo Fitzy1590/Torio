@@ -162,3 +162,26 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] `sync/AudiobookshelfWebSocketClient` (Socket.IO v4 listener, backoff) + manager: 10 s heartbeat, remote progress stored in Room
 - [ ] Not verified: `sqlcipher_export` path on a phone (rawExecSQL with SELECT is recalled, not confirmed), ABS event shape, libtorrent partial reads, APK size (+SQLCipher native libs)
 - [ ] Not done / declined: loopback proxy (conflicts with US-10), ABS remote pause/seek, Bluetooth codec status, model routing (opusplan/Haiku not settable here), Stop hook uses the repo's existing `./gradlew check --offline` form
+
+## Phase 7 planning (Black & Gold UI; docs + mockup only, no code)
+- [x] Audited CLAUDE.md, SPEC.md, FEATURE_PROGRESS.md, `.claude/settings.json`, `ui/` (Screens.kt, PureVoiceHud.kt), `res/` (indigo placeholder icon)
+- [x] SPEC.md US-22..US-27 + defaults, `.claude/rules/ui-hud.md` Phase 7 section, `VOTING_CARD.html`, `.claude/VOTING_CARD.md`
+- [ ] Waiting on vote: Option A (Black & Gold) / Option B (M3 dynamic). `./gradlew check` not run (docs-only). Not done: opusplan/Haiku routing.
+
+## Phase 7 revision
+- [x] New 4-style `VOTING_CARD.html` (no monospace). [ ] Waiting on vote 1-4 / mix. Docs only.
+
+## Phase 7 build: 4 selectable themes (Kotlin compiles; NOT device-tested)
+- [x] `ui/Theme.kt`: Editorial Library (default), Cinematic Cover, Quiet Matte, Vinyl & Brass as Material colour schemes, shapes and serif/sans titles; `Settings.uiTheme`; Settings screen chip row "Theme"; Settings screen now scrolls
+- [x] Cinematic: blurred, darkened cover behind the app (blur works on Android 12+ only; older shows plain dark)
+- [ ] Not done: bundled fonts (system Serif/SansSerif used), round record cover for Vinyl, bento Library layout, dual-timeline pill redesign, live spectrum, launcher icon, per-theme screen layouts. Colours/shapes only.
+
+## Phase 7 build 2 (check passes; NOT device-tested)
+- [x] Launcher icon: supplied black/gold art as adaptive icon (Grok watermark cropped out); old indigo icon removed
+- [x] Vinyl theme: round player cover; Library: current/first book gets a larger 152 dp cover
+- [ ] Still not done: bundled fonts, true bento library grid + All Books/Finished filters, live 5-band spectrum, dual-pill redesign, tablet two-pane layout, assembleDebug (native) not run here
+
+## Phase 7 build 3: fonts + bento library (check passes; NOT device-tested)
+- [x] Bundled variable fonts, SIL OFL 1.1, latin subset, converted from @fontsource-variable 5.3.0 (`res/font/*_var.ttf`, licences in `assets/licenses/`): Inter (body, all themes), Fraunces (Editorial titles), Outfit (Cinematic titles), Lora (Vinyl titles), Matte titles = Inter. About 340 KB total.
+- [x] Library: filters All books / In progress / Downloaded / Finished; first book is a full-width hero card, the rest are cover tiles in an adaptive grid (160 dp min, so tablets and the Fold get more columns)
+- [ ] Not done: live 5-band spectrum (needs a new audio processor), dedicated two-pane tablet layout, `assembleDebug` native build, in-app OFL licence screen

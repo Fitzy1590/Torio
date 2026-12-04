@@ -53,6 +53,8 @@ class TorioViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun setPureVoice(on: Boolean) { c.settings.pureVoice = on; com.fitzy.torio.audio.dsp.PureVoiceState.enabled.value = on }
     val settings = c.settings
+    val theme = kotlinx.coroutines.flow.MutableStateFlow(TorioTheme.of(c.settings.uiTheme))
+    fun setTheme(t: TorioTheme) { c.settings.uiTheme = t.name; theme.value = t }
 
     private val _search = MutableStateFlow(SearchState())
     val search = _search.asStateFlow()
