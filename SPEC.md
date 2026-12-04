@@ -155,3 +155,6 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 ## Phase 7 decisions by default (user may override)
 - Boost stays +3.5 dB (shipped value) not +6.5; undo 8 s not 5 s; speed max 3.5x not 3.0x; no live backdrop blur (not in Compose); the four requested UI files are created by splitting `Screens.kt`; spectrum is a new AudioProcessor active only while Settings is open [UNCERTAIN: CPU cost unmeasured].
 - Model routing (opusplan / Haiku) is not settable from this session; Stop hook and deny rules already exist in `.claude/settings.json` (the brief's `| head || exit 2` form never fails, so the existing form is kept).
+
+## Phase 7 revision
+- User rejected the glass/monospace Black & Gold card. New vote: 1 Editorial Library (rec), 2 Cinematic Cover, 3 Quiet Matte, 4 Vinyl & Brass; no monospace fonts. US-22..US-27 apply with the chosen style; badges become dots + plain text.

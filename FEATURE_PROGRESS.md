@@ -167,3 +167,6 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Audited CLAUDE.md, SPEC.md, FEATURE_PROGRESS.md, `.claude/settings.json`, `ui/` (Screens.kt, PureVoiceHud.kt), `res/` (indigo placeholder icon)
 - [x] SPEC.md US-22..US-27 + defaults, `.claude/rules/ui-hud.md` Phase 7 section, `VOTING_CARD.html`, `.claude/VOTING_CARD.md`
 - [ ] Waiting on vote: Option A (Black & Gold) / Option B (M3 dynamic). `./gradlew check` not run (docs-only). Not done: opusplan/Haiku routing.
+
+## Phase 7 revision
+- [x] New 4-style `VOTING_CARD.html` (no monospace). [ ] Waiting on vote 1-4 / mix. Docs only.
