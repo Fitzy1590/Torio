@@ -1,3 +1,91 @@
+# Torio product spec (current state and improvement goals)
+
+How to read this file: Part 1 is the product spec and the review criteria for the UI/UX and search improvement work. The older phase-by-phase decision log (US-1 to US-27) is kept unchanged below as the "Appendix: decision log". Claims are grounded in code read on 2026-12-13 (`main` at e8511c1). Tags: [CODE] read in the source, [DOCS] stated in repo docs but not checked on a device, [INFERRED] reasoned from code, not observed running. Nothing in this repo has been device-tested, so no behaviour below is confirmed on a phone.
+
+## 1. What Torio is
+Native Android audiobook player (`com.fitzy.torio`, minSdk 26, target 35) that finds audiobooks from several sources, streams or downloads them (mainly through a TorBox account, also direct torrents and direct MP3/M4B links), and plays them with spoken-word audio processing. Progress is stored in Room every 3 s and can sync to Audiobookshelf. [CODE: CLAUDE.md, `Media3AudioService`, `sync/`]
+
+## 2. Architecture (one paragraph per layer)
+- `data/`: Room entities for books, tracks and progress (encrypted with SQLCipher, plain fallback), `Settings` (all keys and switches), `SyncRepository` with `LocalSyncRepository`. [CODE: `Db.kt`, `DbCipher.kt`]
+- `net/`: `TorBoxApiClient` (cloud list, cache check, add, links), `IndexSearchClient` (Pirate Bay apibay cat 102 and Knaben), `SourceParser` (codec, bitrate, size, video filter), `SourceResult`, `BookRepository` (search orchestration, saving books, cover lookup via iTunes then Open Library), `Updater`. [CODE: `Net.kt`, `BookRepository.kt`]
+- `search/`: `AudiobookBayScraper`, `FullLengthAudiobooksScraper`, `InternetArchiveClient` (LibriVox), `SearchRanker` (0-100 score), `SearchGroups` (UI grouping by provider). [CODE]
+- `torrent/`: libtorrent4j sequential streaming through an in-process Media3 data source, plus chapter parsing from a partial M4B. [CODE]
+- `player/` and `audio/`: Media3 service, chapters, Undo Jump, auto-rewind, sleep timer, Studio voice chain (float FIR EQ, de-esser), native DeepFilterNet3 isolator (JNI, off by default). [CODE]
+- `ui/`: Compose screens in one 388-line `Screens.kt` (Search, Library, Player, Settings), `TorioViewModel`, `Theme.kt` with four selectable themes. Navigation has no animation by design. [CODE]
+- Manual DI via `TorioApp.container`. Cross-device data only through `SyncRepository`. [CODE: CLAUDE.md]
+
+## 3. Search today (how a query runs) [CODE: `BookRepository.search`]
+1. A pasted `magnet:` link short-circuits to one "Your magnet (direct)" row.
+2. Without a TorBox key the whole search stops with "Add your TorBox key in Settings", so the free sources (Full Length Audiobooks, LibriVox, AudiobookBay) are unreachable without a key.
+3. Sources queried: TorBox cloud (torrent + usenet list filtered by text), apibay and Knaben (for the raw query and for "<query> Unabridged"; a third variant only when the query is an ISBN or ASIN), AudiobookBay scrape (up to 6 post pages), Full Length Audiobooks scrape (up to 5 post pages), Internet Archive LibriVox (up to 5 metadata calls).
+4. Only the index queries run in parallel (a 3-thread pool). The scrapers, cache check and Internet Archive then run one after another on one thread. Nothing is shown until everything has finished. [INFERRED from the sequential code: slow with several providers]
+5. Results are filtered to audiobooks, deduped by info hash, scored by `SearchRanker`, and shown grouped by provider in collapsible groups.
+
+## 4. Known problems (why results feel poor)
+Each item names the evidence. Items marked [INFERRED] are likely causes, not measured.
+- P1. No relevance floor. The ranker gives title-word overlap at most 14 of 100 points, so a cached, high-bitrate, wrong book can outrank an uncached correct one, and nothing is dropped for being irrelevant. [CODE: `SearchRanker.score`]
+- P2. Query handling is naive. The raw string goes to every source. There is no author/title split, no normalisation (case, punctuation, "the", series numbers such as "Book 2"), no typo tolerance, and the spec'd "Title Author" query does not exist (the queries are `q`, `q Unabridged`, and an ID query). Knaben always gets " audiobook" appended and is not limited to the audio category. [CODE]
+- P3. Key wall. Free sources are hidden behind the TorBox key check. [CODE]
+- P4. Slow and all-or-nothing. Sequential scraping and no incremental results; a slow or blocked mirror delays everything. The progress log says network timeouts are 15 s / 45 s, so one dead mirror can add up to that per request. [DOCS/INFERRED]
+- P5. Source parsing is fragile. The AudiobookBay and Full Length Audiobooks CSS selectors and the apibay/Knaben/checkcached response shapes were written from memory and never run against the live sites (the docs say so repeatedly). Any failure shows up as an error line, so real recall is unknown. [DOCS + CODE]
+- P6. Weak duplicate handling. Grouping uses exact equality of a normalised title, so "Dune - Frank Herbert (Unabridged)" and "Frank Herbert - Dune" stay separate. The ranker returns best + alternates, but `BookRepository.search` flattens them back into one list, so the "one collapsible header per book" behaviour in `.claude/rules/search-ranker.md` is not reached. [CODE]
+- P7. Ranking signals are proxies. "M4B with chapters" is scored as codec == M4B; duration match uses size/bitrate; `cached` is only set for hashes that passed through the TorBox cache check (not for Full Length Audiobooks or Internet Archive). `SourceResult.quality` exists but is unused by the ranker. [CODE]
+- P8. Results are bare text rows. No cover, author, narrator, length or score appears in a result row, although US-25 promised a score badge and provider filter badges. Covers are only fetched after a book is saved. [CODE: `SourceCard`, `lookupCover`]
+- P9. Internet Archive covers only the LibriVox collection, and its Lucene query puts the raw text in `title:(...) OR creator:(...)`, which may match any word rather than the phrase. [CODE/INFERRED]
+- P10. Silent narrowing: results under 5 MB are dropped, results with unknown size pass, and results are never re-queried or paged. [CODE]
+
+## 5. Known problems (UI/UX) [CODE: `Screens.kt`, `ui/rules`]
+- U1. Search rows use emoji status dots and bracketed group labels (`[AudioBookBay - Magnet] (3)`), which sits against the Phase 7 revision in the log below ("badges become dots + plain text") and Luke's no-emoji-buttons preference. [CODE + DOCS]
+- U2. Three equal-weight buttons (Stream Live, Download, Add to library) on every row; no single primary action and no detail view.
+- U3. Only one text field and a spinner on the Search tab: no recent searches, suggestions, filters (format, source, cached only) or sort control, and no empty-state guidance beyond "No results".
+- U4. All screens live in one `Screens.kt`; the Phase 7 plan to split it and add the two-pane tablet layout, live spectrum and dual-timeline redesign is not done. [DOCS]
+- U5. Settings is one long scrolling screen mixing keys, DSP, sync, diagnostics and themes. [INFERRED from `SettingsScreen` and the Phase 7 notes]
+- U6. Library has filters (All, In progress, Downloaded, Finished) and a hero card, but no text search or sort control in the library. [DOCS + INFERRED]
+
+## 6. Goals
+G1. Search returns the book the user typed in the top 3 rows for typical queries, with the best playable source first.
+G2. Results appear progressively, and the free sources work without a TorBox key.
+G3. A result row tells the user what the book is (cover, title, author, narrator, length) and why it ranks where it does (cached, M4B, bitrate, seeds).
+G4. The UI feels like one designed product across Search, Library, Player and Settings, usable one-handed, with 44 dp touch targets and no unexplained jargon.
+G5. Nothing regresses: playback, progress saving, sync and DSP behave as today.
+
+## 7. Acceptance criteria (checkable; thresholds are proposals Luke can edit)
+Search quality
+- AC-S1. A fixture file `app/src/test/resources/search_queries.json` holds at least 25 queries (title only, title + author, misspelt, series entries, ISBN, ASIN) with the expected book per query and recorded, saved provider responses. A JVM test replays them with no network. For at least 85 percent of queries the expected book is in the top 3 rows, and for at least 95 percent it is in the top 10. The test fails below those numbers.
+- AC-S2. `SearchRanker` has a relevance floor: a result whose title shares fewer than half of the query's meaningful words (after normalisation) is dropped or ranked below every matching result, covered by unit tests, including the "cached wrong book vs uncached right book" case.
+- AC-S3. A query parser splits "title by author" and "author - title" forms and normalises case, punctuation, leading "the", and edition words. Unit tests cover at least 10 inputs.
+- AC-S4. Near-duplicate releases (author/title order swapped, edition words, bracket text) collapse under one header whose child count is shown; test with at least 5 title pairs.
+- AC-S5. With no TorBox key, searching still queries Full Length Audiobooks, Internet Archive and AudiobookBay, and the TorBox-only rows show a "needs TorBox key" hint instead of blocking search. Unit test on `BookRepository.search` with a fake client.
+- AC-S6. Providers run concurrently with a per-provider timeout of at most 10 s. The first results are emitted as soon as one provider returns; one failing provider does not remove the others (existing behaviour, keep a test). A fake-clock test shows total latency is about the slowest provider, not the sum.
+- AC-S7. Scraper and index parsers each have a saved real response fixture (HTML/JSON captured from the live site by Luke or a device with network) in `app/src/test/resources/`, not synthetic data, and the parsers pass on them.
+- AC-S8. Each result row can show author, narrator (when the source has it), estimated length, and the 0-100 score with a one-line reason such as "Cached, M4B, 96 kbps". Unit test the reason string.
+
+UI/UX
+- AC-U1. No emoji in the UI and no hex literals outside `Theme.kt` (grep-checkable).
+- AC-U2. Every tappable element is at least 44 dp (Compose test or lint-style check on the Search, Library and Player screens).
+- AC-U3. Search rows have one primary action (Play) with Download and Add to library in an overflow or detail sheet.
+- AC-U4. Search has an idle state (recent searches), an empty state with a reason and a next step, an error state per provider, and filter chips for format and "Instant only".
+- AC-U5. `Screens.kt` is split by screen with no behaviour change; `./gradlew assembleDebug` and `./gradlew check --offline` pass before and after.
+- AC-U6. Width of at least 600 dp uses a two-pane layout (list + detail) on Library and Search (Compose preview or screenshot test).
+
+Non-regression
+- AC-R1. `./gradlew check --offline` and `./gradlew assembleDebug` pass; existing 55+ JUnit tests still pass.
+- AC-R2. No change to `ProgressDao` write cadence (3 s), `SyncRepository` routing, API key handling, `.github/workflows/**`, or any env/secret file.
+- AC-R3. Every new provider or parser fix ships with a failing-first test (rule from `.claude/rules/search-ranker.md`).
+
+## 8. Out of scope for this effort
+Audio DSP tuning, Audiobookshelf sync behaviour, the native isolator, the updater, CI changes. They are listed in the log below and stay as they are unless asked.
+
+## 9. Open questions for Luke
+1. Which exact searches give bad results today (a few title + what you expected)? They become the first fixture queries for AC-S1.
+2. Is a TorBox key always present on your phone, or do you want the free sources to work without it (AC-S5)?
+3. Which UI theme do you actually use, and is the four-theme setup worth keeping, or should one be the default and the rest removed?
+4. Can you share one saved result page from AudiobookBay and Full Length Audiobooks (or run the app and export a diagnostic package) so parser fixtures are real (AC-S7)?
+
+---
+
+# Appendix: decision log (Phases 1-7, unchanged)
+
 # SPEC: Torio (com.fitzy.torio)
 Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice clarity, Room-backed progress/library, SyncRepository hook for Phase 2 Windows sync.
 

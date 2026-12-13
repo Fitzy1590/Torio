@@ -1,6 +1,6 @@
 # Torio (com.fitzy.torio)
-Native Android audiobook player: TorBox + AIOStreams search, stream/download, voice DSP, Room-backed progress/library.
-State of work lives in `FEATURE_PROGRESS.md`; decisions in `SPEC.md`. Read both after `/clear`.
+Native Android audiobook player: TorBox + public index/scraper search, stream/download, voice DSP, Room-backed progress/library.
+State of work and the prioritised backlog live in `FEATURE_PROGRESS.md`; the product spec, known problems and acceptance criteria (used as review criteria) live in `SPEC.md`. Read both after `/clear`. Current focus: search quality and UI/UX (SPEC.md sections 4-7).
 
 ## Stack
 Kotlin, Jetpack Compose M3, Media3 (ExoPlayer + MediaSessionService), Room (KSP), OkHttp, kotlinx.serialization, WorkManager, Coil. Manual DI via `TorioApp.container`. minSdk 26, target 35.
