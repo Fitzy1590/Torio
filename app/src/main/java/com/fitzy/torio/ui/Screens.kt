@@ -1,6 +1,8 @@
 package com.fitzy.torio.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
@@ -53,11 +55,11 @@ fun TorioRoot(vm: TorioViewModel) {
         val p by vm.player.ui.collectAsStateWithLifecycle()
         LaunchedEffect(p.bookId) { if (p.bookId != null && tab == Tab.Search && p.isPlaying) { /* stay */ } }
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        if (theme == TorioTheme.Cinematic && p.coverUrl != null) AsyncImage(p.coverUrl, null, contentScale = ContentScale.Crop,
-            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xB0000000), androidx.compose.ui.graphics.BlendMode.Darken),
+        if (theme == TorioTheme.Glass && p.coverUrl != null) AsyncImage(p.coverUrl, null, contentScale = ContentScale.Crop,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0x99000000), androidx.compose.ui.graphics.BlendMode.Darken),
             modifier = Modifier.fillMaxSize().blur(48.dp))
         Scaffold(
-            containerColor = if (theme == TorioTheme.Cinematic && p.coverUrl != null) Color.Transparent else MaterialTheme.colorScheme.background,
+            containerColor = if (theme == TorioTheme.Glass && p.coverUrl != null) Color.Transparent else MaterialTheme.colorScheme.background,
             bottomBar = {
                 Column {
                     if (p.bookId != null && tab != Tab.Player) MiniPlayer(p, vm) { tab = Tab.Player }
@@ -128,7 +130,9 @@ private fun GroupHeader(g: ResultGroup, count: Int, open: Boolean, toggle: () ->
     val color = when (g) { ResultGroup.ABB -> Hud.Cyan; ResultGroup.FULL_LENGTH -> Hud.Amber; ResultGroup.TORBOX_CACHE -> Hud.Emerald; ResultGroup.OTHER -> MaterialTheme.colorScheme.onSurfaceVariant }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = toggle), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Collapse ${g.label}" else "Expand ${g.label}", tint = color)
-        Text("[${g.label}] ($count)", color = color, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
+        Box(Modifier.padding(start = 8.dp).size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color))
+        Text(g.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
+        Text("$count", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
@@ -138,14 +142,16 @@ private fun SourceCard(r: SourceResult, busy: Boolean, onStream: () -> Unit, onD
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(listOf("🔴", "🟡", "🟢")[r.health] + " " + when (r.provider) {
-                    Provider.TORBOX_CLOUD -> "⚡ TorBox Cloud"; Provider.TORBOX_SEARCH -> if (r.cached) "⚡ TorBox Cached" else "Torrent"; Provider.FULL_LENGTH -> "Full Length Audiobooks"; Provider.AUDIOBOOKBAY -> if (r.cached) "⚡ AudiobookBay (cached)" else "AudiobookBay"; Provider.MAGNET -> "Your magnet (direct)"; Provider.ARCHIVE -> "Internet Archive (LibriVox)"
-                } + if (r.usenet) " · Usenet" else "", style = MaterialTheme.typography.labelLarge)
+                Box(Modifier.padding(end = 8.dp).size(8.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(listOf(MaterialTheme.colorScheme.error, Hud.Amber, Hud.Emerald)[r.health]))
+                Text(when (r.provider) {
+                    Provider.TORBOX_CLOUD -> "TorBox Cloud"; Provider.TORBOX_SEARCH -> if (r.cached) "TorBox Cached" else "Torrent"; Provider.FULL_LENGTH -> "Full Length Audiobooks"; Provider.AUDIOBOOKBAY -> if (r.cached) "AudiobookBay (cached)" else "AudiobookBay"; Provider.MAGNET -> "Your magnet (direct)"; Provider.ARCHIVE -> "Internet Archive (LibriVox)"
+                } + if (r.usenet) " · Usenet" else "", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
             Text(r.title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 4.dp))
             val rate = if (r.bitrateKbps > 0) " | ${r.bitrateKbps}kbps" else ""
             val health = when { r.provider == Provider.MAGNET -> "Direct torrent"; r.provider == Provider.TORBOX_CLOUD -> "In your cloud"; r.cached -> "Instant"; r.seeders > 0 -> "${r.seeders} seeds"; else -> "Direct" }
-            Text("${r.codec} | ${formatSize(r.sizeBytes)}$rate | $health", style = MaterialTheme.typography.bodySmall)
+            Text("${r.codec} | ${formatSize(r.sizeBytes)}$rate | $health", style = MaterialTheme.typography.bodySmall, fontFamily = LocalMetricFont.current)
             FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (busy) CircularProgressIndicator(Modifier.size(32.dp)) else {
                     Button(onStream) { Icon(Icons.Default.Bolt, null); Spacer(Modifier.width(4.dp)); Text("Stream Live") }
@@ -196,7 +202,7 @@ private fun LibraryScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
                     }
                     Column(Modifier.weight(1f)) {
                         Text(b.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                        Text("${b.codec} | ${formatSize(b.sizeBytes)}" + if (b.downloaded) " | Offline" else " | Streaming", style = MaterialTheme.typography.bodySmall)
+                        Text("${b.codec} | ${formatSize(b.sizeBytes)}" + if (b.downloaded) " | Offline" else " | Streaming", style = MaterialTheme.typography.bodySmall, fontFamily = LocalMetricFont.current)
                         dl[b.id]?.let { d ->
                             Text("Downloading $d%", style = MaterialTheme.typography.labelSmall)
                             LinearProgressIndicator(progress = { d / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
@@ -236,14 +242,20 @@ private fun PlayerScreen(vm: TorioViewModel) {
     if (p.bookId == null) { Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Pick a book from Search or Library") }; return }
     val ci = com.fitzy.torio.audio.M4bChapterParser.indexAt(p.chapters, p.bookPositionMs)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-            Surface(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = false).clip(if (LocalTorioTheme.current == TorioTheme.Vinyl) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(20.dp)), tonalElevation = 4.dp) {
+        val vinyl = LocalTorioTheme.current == TorioTheme.Vinyl
+        val ring = MaterialTheme.colorScheme.primary
+        Box(Modifier.weight(1f).fillMaxWidth().then(if (vinyl) Modifier.drawBehind {   // faint groove rings around the round cover
+            repeat(3) { drawCircle(ring.copy(alpha = 0.16f - it * 0.04f), radius = size.height / 2 - (2 - it) * 7.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())) }
+        } else Modifier), Alignment.Center) {
+            Surface(Modifier.fillMaxHeight().then(if (vinyl) Modifier.padding(20.dp) else Modifier).aspectRatio(1f, matchHeightConstraintsFirst = false).clip(if (LocalTorioTheme.current == TorioTheme.Vinyl) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(20.dp)), tonalElevation = 4.dp) {
                 if (p.coverUrl != null) AsyncImage(p.coverUrl, "Cover", contentScale = ContentScale.Fit)
                 else Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Headphones, null, Modifier.size(96.dp)) }
             }
         }
         Text(p.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
-        p.trackTitles.getOrNull(p.trackIndex)?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        // Author plus the chapter name (or "Part x of y" for multi-file books); never the raw file name.
+        val sub = listOfNotNull(p.author.takeIf { it.isNotBlank() }, if (ci >= 0) p.chapters[ci].title else if (p.trackTitles.size > 1) "Part ${p.trackIndex + 1} of ${p.trackTitles.size}" else null).joinToString(" · ")
+        if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // Chapter view: embedded chapter if any, else the current file. Whole-book view: the full timeline.
         val embedded = !whole && ci >= 0
         val lo = if (embedded) p.chapters[ci].startMs else 0L
@@ -253,7 +265,7 @@ private fun PlayerScreen(vm: TorioViewModel) {
         Slider(drag ?: (cur - lo).toFloat().coerceIn(0f, max), { drag = it }, valueRange = 0f..max,
             onValueChangeFinished = { drag?.let { d -> if (embedded || whole) vm.player.seekBook(lo + d.toLong()) else vm.player.seekTo(d.toLong()) }; drag = null }, modifier = Modifier.padding(top = 12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(fmt((drag ?: (cur - lo).toFloat()).toLong())); Text(fmt(hi - lo))
+            Text(fmt((drag ?: (cur - lo).toFloat()).toLong()), fontFamily = LocalMetricFont.current); Text(fmt(hi - lo), fontFamily = LocalMetricFont.current)
         }
         if (p.bookDurationMs > 0) Text("${(p.bookPositionMs * 100 / p.bookDurationMs).coerceIn(0, 100)}% of book listened", style = MaterialTheme.typography.labelMedium)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -270,18 +282,16 @@ private fun PlayerScreen(vm: TorioViewModel) {
         Text("Speed ${"%.1f".format(p.speed)}x", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelLarge)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(listOf(0.8f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)) { s ->
-                FilterChip(Math.abs(p.speed - s) < 0.05f, { vm.player.setSpeed(s) }, { Text("${s}x") })
+                FilterChip(Math.abs(p.speed - s) < 0.05f, { vm.player.setSpeed(s) }, { Text("${s}x") }, modifier = Modifier.heightIn(min = 44.dp), shape = chipShape())
             }
         }
         PureVoicePill(vm.studioAvailable) { vm.setPureVoice(it) }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Voice clarity", Modifier.weight(1f)); Switch(p.dsp, { vm.player.setDsp(it) })
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Isolate voice (reduce background music)", Modifier.weight(1f)); Switch(p.isolate, { vm.player.setIsolate(it) })
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Skip silence", Modifier.weight(1f)); Switch(p.skipSilence, { vm.player.setSkipSilence(it) })
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(Triple("Voice clarity", p.dsp, { v: Boolean -> vm.player.setDsp(v) }), Triple("Isolate voice", p.isolate, { v: Boolean -> vm.player.setIsolate(v) }),
+                Triple("Skip silence", p.skipSilence, { v: Boolean -> vm.player.setSkipSilence(v) })).forEach { (label, on, set) ->
+                FilterChip(on, { set(!on) }, { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) },
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp), shape = chipShape())
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ drawer = true }) { Icon(Icons.Default.List, null); Text(" Chapters (${if (p.chapters.isNotEmpty()) p.chapters.size else p.trackTitles.size})") }
@@ -310,6 +320,26 @@ private fun PlayerScreen(vm: TorioViewModel) {
     }
 }
 
+@Composable
+private fun chipShape() = LocalTorioTheme.current.let { if (it == TorioTheme.Vinyl || it == TorioTheme.Glass) RoundedCornerShape(50) else MaterialTheme.shapes.small }
+
+@Composable
+private fun ThemeSwatch(t: TorioTheme, selected: Boolean, onClick: () -> Unit) {
+    val c = t.previewColors()
+    val shape = RoundedCornerShape(12.dp)
+    Column(Modifier.width(104.dp).clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().height(72.dp).clip(shape).background(c.background)
+            .border(if (selected) 2.dp else 1.dp, if (selected) c.primary else c.outline.copy(alpha = 0.4f), shape).padding(10.dp)) {
+            Column(Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.width(48.dp).height(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.onBackground))
+                Box(Modifier.width(32.dp).height(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.onSurfaceVariant))
+            }
+            Box(Modifier.align(Alignment.BottomStart).size(16.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.primary))
+        }
+        Text(t.label, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else null, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
 private fun Modifier.clickableNoRipple(f: () -> Unit) = this.then(Modifier.clickable(onClick = f))
 
 @Composable
@@ -334,8 +364,8 @@ private fun SettingsScreen(vm: TorioViewModel) {
     Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Theme", style = MaterialTheme.typography.titleMedium)
         Text(cur.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(TorioTheme.entries) { t -> FilterChip(cur == t, { vm.setTheme(t) }, label = { Text(t.label) }, modifier = Modifier.heightIn(min = 48.dp)) }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(TorioTheme.entries) { t -> ThemeSwatch(t, cur == t) { vm.setTheme(t) } }
         }
         OutlinedTextField(key, { key = it; s.torboxKey = it }, label = { Text("TorBox API key") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())

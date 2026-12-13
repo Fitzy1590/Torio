@@ -20,7 +20,7 @@ Legend: done = code exists and builds per the log; unverified = done in code but
 | Streaming | TorBox stream/download, libtorrent magnet streaming, streamed M4B chapters | done, unverified |
 | Sync | Audiobookshelf REST push + socket listener | done, not run against a real server |
 | Data | SQLCipher migration, diagnostics export | done, unverified on device |
-| UI | Four themes, bundled fonts, adaptive icon | done |
+| UI | Themes: Vinyl & Brass (default), Frosted Glass, Tactical Slate, Editorial, Quiet Matte; bundled fonts; adaptive icon | done, build unverified (no SDK in the sandbox that wrote it), not device-tested |
 | UI | Screen split, two-pane tablet layout, live spectrum, dual-timeline redesign, in-app licence screen | planned (Phase 7 leftovers) |
 | Release | Auto-update from GitHub releases, fixed signing key, CI build | done; release-signed APK not done |
 
@@ -44,6 +44,7 @@ Order is by expected effect on "results are poor", then UI. Each item lists the 
 10. Settings regroup into sections (keys, audio, sync, diagnostics, appearance).
 11. Library text search and sort.
 12. Player check: whole-book scrubber total vs per-track length (E4), raw release name as title and raw file name as subtitle, monospace Pure Voice pill (E4, E6).
+12b. Theme refresh (Luke picked Vinyl & Brass, Frosted Glass, Tactical Slate from `docs/theme-mocks/`): BUILT in code, CI build pending, NOT device-tested. Vinyl & Brass is the default (new installs and unknown stored names). Frosted Glass replaces Cinematic Cover (stored "Cinematic" maps to it). Tactical Slate bundles JetBrains Mono (OFL licence in assets/licenses). Editorial and Matte kept. Not built: AMOLED Black, Material You, Editorial Paper (light theme). Also done with it: Pure Voice pill in body font and theme colours, player subtitle = author + chapter/part (no raw file name), no emoji and no `[brackets]` on search results, voice toggles as chips, theme swatch picker in Settings, speed chips 44 dp. Still open: Glass blur is a blurred cover behind translucent panels (Compose has no backdrop blur), so panels are not truly frosted; whole-book scrubber and release-name title issues (item 12) untouched.
 13. Carry-over from earlier phases, unchanged priority: device-test streaming, sync and DSP; release-signed APK; live spectrum; in-app licence screen.
 
 ## Open questions
