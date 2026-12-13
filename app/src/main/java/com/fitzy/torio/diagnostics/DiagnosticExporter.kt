@@ -53,7 +53,9 @@ Bluetooth codec: not readable by apps"""
     private fun audio(c: AppContainer): String = """Studio voice chain setting: ${c.settings.studioDsp}
 Neural voice isolation setting: ${c.settings.neuralIsolate}
 Pure Voice: ${PureVoiceState.enabled.value}, exciter: ${PureVoiceState.exciter}
-Float pipeline badge: ${PureVoiceState.badge.value ?: "not active"}
+Pipeline status: ${PureVoiceState.status.value}
+Float DSP badge: ${PureVoiceState.badge.value ?: "not active"}
+Loudness levelling: ${PureVoiceState.leveling}
 Isolator: ${PureVoiceState.isolatorProbe?.invoke() ?: "not running"}
 AudioTrack buffer: configured minimum ${if (PureVoiceState.profile == com.fitzy.torio.audio.dsp.OutputProfile.EARBUD) 400 else 250} ms (live underrun counts are not collected)"""
 

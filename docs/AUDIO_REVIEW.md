@@ -10,6 +10,14 @@ Tags used below:
 - `[INFERRED]` reasoning from the above or from general DSP knowledge, not checked.
 - Confidence: ESTABLISHED, PLAUSIBLE, UNCERTAIN, UNKNOWN.
 
+## 0. Status after the first build (Luke asked for items 1-4)
+Built in this PR, not heard or run on a device. JVM tests for the pure-Kotlin parts pass locally (21 tests: `StudioVoiceChainTest`, `LimiterAndLevelerTest`); the Android glue is checked only by CI `assembleDebug`.
+- R1 + R2: sink is 16-bit again; `ToFloatProcessor` -> resampler -> isolator -> studio chain -> `ToInt16DitherProcessor` (TPDF dither). Speed (Sonic) and skip silence keep working. Settings and the diagnostics export show an "Audio pipeline" status with the reason when inactive. Still needs an app close/reopen to apply, because the processor list is built when the player service starts.
+- R4: `PeakLimiter` (stereo-linked, 1.5 ms lookahead, -1 dBFS ceiling, 80 ms release) replaces the tanh clipper.
+- R3: `LoudnessLeveler` (K-weighted, pause-gated, target -18 LUFS, +-12 dB, 2 dB/s) on the processed path only, reset when a different book starts; Settings switch "Level loudness between books" (default on). Target is a starting guess, not tuned by ear.
+- R6: de-esser and speaker-compressor thresholds scale with a slow estimate of the narrator's speech level. Stereo channel linking is not done.
+Sections 1-4 below describe the code before this change.
+
 ## 1. Headline
 
 The "Studio voice chain", the resampler and the neural isolator cannot run in the current build, whatever the settings say. This matches the diagnostics export ("Float pipeline badge: not active", "Isolator: not running"). The sound Luke hears today comes only from the stock Android effects path (Equalizer, LoudnessEnhancer, DynamicsProcessing) plus Media3's default speed algorithm. All the 32-bit float, de-esser, linear-phase EQ and DeepFilterNet work is dormant. Fixing that is the first and biggest step, and it is small.

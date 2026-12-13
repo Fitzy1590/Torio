@@ -84,20 +84,26 @@ class Media3AudioService : MediaSessionService() {
 
         com.fitzy.torio.audio.dsp.PureVoiceState.enabled.value = c.settings.pureVoice
         com.fitzy.torio.audio.dsp.PureVoiceState.exciter = c.settings.exciter
+        com.fitzy.torio.audio.dsp.PureVoiceState.leveling = c.settings.levelLoudness
         btOptimizer = com.fitzy.torio.audio.bluetooth.BluetoothAudioOptimizer(this).also { it.start() }
         val studio = c.settings.studioDsp; val neural = c.settings.neuralIsolate; val floatPath = studio || neural
+        com.fitzy.torio.audio.dsp.PureVoiceState.status.value = if (floatPath) "Waiting for playback" else "Off in Settings"
         val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean) =
                 if (!floatPath) super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
-                else androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setEnableFloatOutput(true)
+                // 16-bit sink on purpose: Media3 1.5.1 drops custom processors (and Sonic speed, silence skipping) in float output mode.
+                // The float DSP runs between ToFloatProcessor and ToInt16DitherProcessor instead.
+                else androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     // Earbuds/Bluetooth: bigger AudioTrack buffer (min 400 ms vs 250 ms default) against underruns on a lossy link. Unmeasured.
                     .setAudioTrackBufferSizeProvider(androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider.Builder()
                         .setMinPcmBufferDurationUs(if (com.fitzy.torio.audio.dsp.PureVoiceState.profile == com.fitzy.torio.audio.dsp.OutputProfile.EARBUD) 400_000 else 250_000).build())
                     .setAudioProcessors(listOfNotNull(
+                        com.fitzy.torio.audio.dsp.ToFloatProcessor(),
                         com.fitzy.torio.audio.dsp.Resample48kProcessor(),
                         if (neural) com.fitzy.torio.audio.dsp.NeuralVoiceIsolatorProcessor(applicationContext) else null,
                         if (studio) com.fitzy.torio.audio.dsp.StudioAudioDSPChain() else null,
+                        com.fitzy.torio.audio.dsp.ToInt16DitherProcessor(),
                     ).toTypedArray()).build()
         }
         player = ExoPlayer.Builder(this, renderers)
@@ -126,6 +132,11 @@ class Media3AudioService : MediaSessionService() {
         }).build()
 
         player.addListener(object : Player.Listener {
+            private var lastBook: String? = null
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val b = mediaItem?.mediaId?.substringBefore('#')
+                if (b != lastBook) { lastBook = b; com.fitzy.torio.audio.dsp.PureVoiceState.levelerReset = true }
+            }
             override fun onAudioSessionIdChanged(audioSessionId: Int) = dsp.attach(audioSessionId, c.settings.dspOn)
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (!playWhenReady) { pausedAt = System.currentTimeMillis(); return }

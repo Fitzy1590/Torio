@@ -4,7 +4,7 @@ import kotlin.math.*
 
 /**
  * Mono 32-bit float voice chain (one instance per channel):
- * 80 Hz 4th-order high-pass -> chest warmth (180 Hz) -> split-band de-esser 5-8 kHz with lookahead -> linear-phase 2.5 kHz formant FIR -> soft limiter.
+ * 80 Hz 4th-order high-pass -> chest warmth (180 Hz) -> split-band de-esser 5-8 kHz with lookahead -> linear-phase 2.5 kHz formant FIR (no limiter here; [PeakLimiter] runs after the channel mix).
  * Pure Kotlin, no Android types. Phase 5 adds: pitch-tracked chest warmth (120-250 Hz), optional harmonic exciter, a fixed
  * multi-band linear-phase FIR (250-800 Hz -1.5 dB, 800-1.8k +0.5, formant, 3.4-5k +1.5), and a Speaker profile
  * (extra warmth, 100 Hz high-pass, 2:1 compressor). [speaker] and [exciterOn] may be changed from another thread.
@@ -38,6 +38,9 @@ class StudioVoiceChain(private val sr: Int, formantDb: Float = 6.5f) {
     private val rumbleSp = hp(100.0)
     private val exHp = hp(4000.0); private val exHp2 = hp(6000.0)
     private var cEnv = 0.0
+    // Speech-level estimate: de-esser and compressor thresholds scale with how loud this narrator actually is (REF_LVL = the level the fixed thresholds were tuned for).
+    private var lvlEnv = 0.0; private var speech = REF_LVL
+    private val lvlA = 1.0 - exp(-1.0 / (0.03 * sr)); private val speechA = 1.0 / (2.0 * sr)
     private val cAtk = exp(-1.0 / (0.005 * sr)); private val cRel = exp(-1.0 / (0.12 * sr))
     // Pitch tracker for the warmth band: 350 Hz low-pass, decimate to ~12 kHz, normalised autocorrelation every 10 ms.
     private val trkLp = lp(350.0)
@@ -58,6 +61,9 @@ class StudioVoiceChain(private val sr: Int, formantDb: Float = 6.5f) {
     fun process(input: Float): Float {
         var x = rumble2.p(rumble.p(input.toDouble()))
         track(x)
+        lvlEnv += (abs(x) - lvlEnv) * lvlA
+        if (lvlEnv > LVL_GATE) speech += (lvlEnv - speech) * speechA
+        val scale = (speech / REF_LVL).coerceIn(0.15, 2.0)
         sp += (if (speaker) spStep else -spStep); sp = sp.coerceIn(0.0, 1.0)
         x = warmth.p(x)
         if (sp > 0.0) x += sp * (rumbleSp.p(x) - x) else rumbleSp.p(x)
@@ -68,20 +74,18 @@ class StudioVoiceChain(private val sr: Int, formantDb: Float = 6.5f) {
         val band = sibLp.p(sibHp.p(x))
         // Detector sees the undelayed band; the audio is read `look` samples later so gain is already down when the peak arrives.
         val a = abs(band); env = if (a > env) atk * env + (1 - atk) * a else rel * env + (1 - rel) * a
-        val over = env / THRESH
+        val over = env / (THRESH * scale)
         val gain = if (over > 1.0) over.pow(1.0 / RATIO - 1.0) else 1.0
         val delayedX = dx[di]; val delayedBand = db[di]; dx[di] = x; db[di] = band; di = (di + 1) % look
         x = delayedX - delayedBand * (1.0 - gain)
         val ax = abs(x); cEnv = if (ax > cEnv) cAtk * cEnv + (1 - cAtk) * ax else cRel * cEnv + (1 - cRel) * ax
-        if (cEnv > C_THRESH) x *= (cEnv / C_THRESH).pow(sp * (1.0 / C_RATIO - 1.0))   // speaker-only 2:1 compressor, faded in with [sp]
+        if (cEnv > C_THRESH * scale) x *= (cEnv / (C_THRESH * scale)).pow(sp * (1.0 / C_RATIO - 1.0))   // speaker-only 2:1 compressor, faded in with [sp]
         hist[hi] = x
         var acc = 0.0; var k = hi
         for (t in fir.indices) { acc += fir[t] * hist[k]; k = if (k == 0) hist.size - 1 else k - 1 }
         hi = (hi + 1) % hist.size
-        return softLimit(acc).toFloat()
+        return acc.toFloat()
     }
-
-    private fun softLimit(v: Double) = limit(v)
 
     /** Feeds the pitch tracker; every 10 ms moves the warmth peak towards the voice fundamental (clamped 120-250 Hz). */
     private fun track(x: Double) {
@@ -109,14 +113,13 @@ class StudioVoiceChain(private val sr: Int, formantDb: Float = 6.5f) {
     companion object {
         private const val THRESH = 0.03   // about -30 dBFS of band energy
         private const val RATIO = 4.0
-        private const val KNEE = 0.9
+        private const val REF_LVL = 0.1       // mean |x| of speech at about -18 LUFS
+        private const val LVL_GATE = 0.003    // about -50 dBFS: pauses do not move the speech-level estimate
         private const val TAPS = 255
         private const val TRK_W = 200
         private const val EXCITER_MIX = 0.15   // about -16 dB; the nonlinearity output is ~linear for quiet input, saturates near 0.25
         private const val C_THRESH = 0.06      // about -24 dBFS
         private const val C_RATIO = 2.0
-
-        fun limit(v: Double): Double { val m = abs(v); return if (m <= KNEE) v else sign(v) * (KNEE + (1 - KNEE) * tanh((m - KNEE) / (1 - KNEE))) }
 
         /** Symmetric (linear-phase) FIR: unit impulse at the centre plus (g-1) x a Hamming-windowed band-pass per band (low Hz, high Hz, dB). */
         fun bandImpulse(sr: Int, bands: List<Triple<Double, Double, Double>>): FloatArray {

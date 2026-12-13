@@ -121,6 +121,10 @@ class Settings(ctx: Context) {
     var pureVoice: Boolean
         get() = sp.getBoolean("pure_voice", true)
         set(v) = sp.edit().putBoolean("pure_voice", v).apply()
+    /** Speech loudness levelling in the studio chain (read when the player service starts). */
+    var levelLoudness: Boolean
+        get() = sp.getBoolean("level_loudness", true)
+        set(v) = sp.edit().putBoolean("level_loudness", v).apply()
     var exciter: Boolean
         get() = sp.getBoolean("exciter", false)
         set(v) = sp.edit().putBoolean("exciter", v).apply()

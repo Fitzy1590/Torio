@@ -1,5 +1,6 @@
 package com.fitzy.torio.audio
 
+import com.fitzy.torio.audio.dsp.PeakLimiter
 import com.fitzy.torio.audio.dsp.StudioVoiceChain
 import org.junit.Assert.*
 import org.junit.Test
@@ -21,9 +22,15 @@ class StudioVoiceChainTest {
         val loud = gainDb(6500.0, 0.5); val quiet = gainDb(6500.0, 0.02)
         assertTrue("loud $loud quiet $quiet", loud < quiet - 3.0)
     }
-    @Test fun neverClips() {
-        val y = run(tone(2500.0, 3.0))
-        assertTrue(y.all { abs(it) <= 1f })
+    @Test fun neverClipsAfterLimiter() {
+        val y = limited(run(tone(2500.0, 3.0)))
+        assertTrue(y.all { abs(it) <= 0.891f + 1e-6f })
+    }
+    private fun limited(x: FloatArray): FloatArray { val l = PeakLimiter(sr, 1); val f = FloatArray(1); return FloatArray(x.size) { f[0] = x[it]; l.process(f); f[0] } }
+    @Test fun deEsserThresholdFollowsNarratorLevel() {
+        // The same 6.5 kHz tone, 20 dB apart, is reduced by a similar amount once each chain has adapted to its own speech level.
+        fun red(a: Double): Double { val c = StudioVoiceChain(sr); val x = tone(6500.0, a, 6 * sr); val y = run(x, c); return 20 * log10(rms(y) / rms(x)) }
+        assertEquals(red(0.5), red(0.05), 4.0)
     }
     @Test fun formantFilterIsLinearPhase() {
         val h = StudioVoiceChain.formantImpulse(sr, 6.5f)

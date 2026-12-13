@@ -27,6 +27,7 @@ fun PureVoicePill(available: Boolean, onToggle: (Boolean) -> Unit) {
     val on by PureVoiceState.enabled.collectAsStateWithLifecycle()
     val badge by PureVoiceState.badge.collectAsStateWithLifecycle()
     val profile by PureVoiceState.profileFlow.collectAsStateWithLifecycle()
+    val status by PureVoiceState.status.collectAsStateWithLifecycle()
     val live = available && badge != null
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
@@ -38,8 +39,8 @@ fun PureVoicePill(available: Boolean, onToggle: (Boolean) -> Unit) {
             }
         }
         val line = when {
-            !available -> "Turn on Studio voice chain in Settings (restart app)"
-            badge == null -> "Starts with the next track"
+            !available -> "Turn on Studio voice chain in Settings, then reopen the app"
+            badge == null -> status
             !on -> "Unprocessed"
             else -> "[$badge] ${if (profile == OutputProfile.SPEAKER) "Speaker" else "Earbuds"}"
         }

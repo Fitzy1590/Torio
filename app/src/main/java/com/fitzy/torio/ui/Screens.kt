@@ -353,6 +353,7 @@ private fun SettingsScreen(vm: TorioViewModel) {
     var seed by remember { mutableStateOf(s.seedTorrents) }
     var neural by remember { mutableStateOf(s.neuralIsolate) }
     var exciter by remember { mutableStateOf(s.exciter) }
+    var level by remember { mutableStateOf(s.levelLoudness) }
     var absUrl by remember { mutableStateOf(s.absUrl) }
     var absTok by remember { mutableStateOf(s.absToken) }
     var rewind by remember { mutableStateOf(s.autoRewind) }
@@ -386,14 +387,19 @@ private fun SettingsScreen(vm: TorioViewModel) {
             Text("Keep seeding magnet downloads after they finish", Modifier.weight(1f)); Switch(seed, { seed = it; s.seedTorrents = it })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Studio voice chain (32-bit float, experimental; restart app)", Modifier.weight(1f)); Switch(studio, { studio = it; s.studioDsp = it })
+            Text("Studio voice chain (float DSP, experimental; applies after you close and reopen the app)", Modifier.weight(1f)); Switch(studio, { studio = it; s.studioDsp = it })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Harmonic exciter (adds synthetic highs; needs Studio chain)", Modifier.weight(1f)); Switch(exciter, { exciter = it; s.exciter = it; com.fitzy.torio.audio.dsp.PureVoiceState.exciter = it })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Neural voice isolation (experimental, uses CPU; restart app)", Modifier.weight(1f)); Switch(neural, { neural = it; s.neuralIsolate = it })
+            Text("Neural voice isolation (experimental, uses CPU; applies after you close and reopen the app)", Modifier.weight(1f)); Switch(neural, { neural = it; s.neuralIsolate = it })
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Level loudness between books (studio chain)", Modifier.weight(1f)); Switch(level, { level = it; s.levelLoudness = it; com.fitzy.torio.audio.dsp.PureVoiceState.leveling = it })
+        }
+        val pipe by com.fitzy.torio.audio.dsp.PureVoiceState.status.collectAsStateWithLifecycle()
+        Text("Audio pipeline: $pipe", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Diagnostic logging (off = no log kept)", Modifier.weight(1f)); Switch(diag, { diag = it; s.diagLog = it; com.fitzy.torio.diagnostics.Diag.setEnabled(it) })
         }
