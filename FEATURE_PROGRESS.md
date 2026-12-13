@@ -30,7 +30,8 @@ Legend: done = code exists and builds per the log; unverified = done in code but
 ## Prioritised backlog
 Order is by expected effect on "results are poor", then UI. Each item lists the SPEC.md criteria it must satisfy.
 
-1. Search test harness first: saved real provider responses plus a query fixture file and a JVM replay test that prints top-3 and top-10 hit rates. Needs real captures from Luke's device or network (AC-S1, AC-S7). Without it every later change is guesswork.
+0. Search diagnostics first (AC-S0): the exported log was empty, so nothing about real searches is known yet. Add Timber lines for query variants, per-provider counts/latency/errors and the top 10 scored rows, then have Luke re-export after one search.
+1. Search test harness: saved real provider responses plus a query fixture file and a JVM replay test that prints top-3 and top-10 hit rates. Needs real captures from Luke's device or network (AC-S1, AC-S7). Without it every later change is guesswork.
 2. Fix relevance: query parser (title/author split, normalisation), relevance floor, author match in the score, fuzzy duplicate grouping, and stop flattening ranker groups in `BookRepository.search` (AC-S2, AC-S3, AC-S4).
 3. Make free sources work without a TorBox key (AC-S5).
 4. Run providers concurrently with per-provider timeouts and emit results progressively into `SearchState` (AC-S6).
@@ -41,7 +42,8 @@ Order is by expected effect on "results are poor", then UI. Each item lists the 
 9. Remove emoji and hex literals from UI code; enforce 44 dp targets (AC-U1, AC-U2).
 10. Settings regroup into sections (keys, audio, sync, diagnostics, appearance).
 11. Library text search and sort.
-12. Carry-over from earlier phases, unchanged priority: device-test streaming, sync and DSP; release-signed APK; live spectrum; in-app licence screen.
+12. Player check: whole-book scrubber total vs per-track length (E4), raw release name as title and raw file name as subtitle, monospace Pure Voice pill (E4, E6).
+13. Carry-over from earlier phases, unchanged priority: device-test streaming, sync and DSP; release-signed APK; live spectrum; in-app licence screen.
 
 ## Open questions
 See SPEC.md section 9 (failing example searches, TorBox-key assumption, theme choice, live page captures).

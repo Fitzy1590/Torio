@@ -21,6 +21,17 @@ Native Android audiobook player (`com.fitzy.torio`, minSdk 26, target 35) that f
 4. Only the index queries run in parallel (a 3-thread pool). The scrapers, cache check and Internet Archive then run one after another on one thread. Nothing is shown until everything has finished. [INFERRED from the sequential code: slow with several providers]
 5. Results are filtered to audiobooks, deduped by info hash, scored by `SearchRanker`, and shown grouped by provider in collapsible groups.
 
+## 3b. Evidence from Luke's diagnostic export and screenshots (2026-12-13)
+Source: `torio-diagnostics-20261213-212443.zip` and two screenshots (Player, Settings). Device: Samsung SM-F956B (foldable, arm64-v8a, 11 GB RAM).
+- E1. `log.txt` is "log is on but empty". Logging was ON, so the export holds no search queries, provider counts, errors or timings. Search code has no Timber calls (the Phase 6 note says one-line Timber calls exist only where added). Consequence: the real cause of poor results cannot be read from this export. Every search-quality claim in section 4 is therefore still code-derived, not observed. [CODE + export]
+- E2. Settings show a TorBox key is set, so the "no key blocks search" problem (P3) does not hit Luke's device; it only affects fresh installs. AudiobookBay address is `https://audiobookbay.lu`. [screenshot]
+- E3. Library holds "Robin Hobb-Assassin's Apprentice" with cover, 28 chapters, played from 0:00:49, so at least one source path (title shape `Author-Title`, track file `001-AssassinsApprentice`) works end to end. The title is a raw release name and the Player subtitle is a raw file name. [screenshot]
+- E4. Player shows a 0:45:38 total beside a "Whole book" switch that is on, "1% of book listened", and a scrubber dot at the far right at 0:00:49. This looks like the whole-book scrubber showing a per-track length; unconfirmed. [INFERRED from screenshot]
+- E5. Studio chain, exciter and neural isolation are ON in Settings, but the export says "Float pipeline badge: not active" and "Isolator: not running"; the Player says "Starts with the next track". The Phase 5/3 notes say these need an app restart. [export + screenshot]
+- E6. The "Pure Voice: ON" pill and its hint use a monospace font, which the Phase 7 revision said to avoid. The Player and Settings use emoji-free text, so U1 applies to Search only. [screenshot; U1 not visible here]
+- E7. The torrent engine shows `session=false, active=0`; the DB is `PLAIN` (integrity ok), so the SQLCipher migration did not leave an encrypted DB on this device. [export]
+- Seed test query (inferred, not named by Luke): `Robin Hobb Assassin's Apprentice`, expected book = Robin Hobb, Assassin's Apprentice (Farseer Trilogy book 1, read by Paul Boehmer per the cover). Use as fixture query 1 until Luke names others.
+
 ## 4. Known problems (why results feel poor)
 Each item names the evidence. Items marked [INFERRED] are likely causes, not measured.
 - P1. No relevance floor. The ranker gives title-word overlap at most 14 of 100 points, so a cached, high-bitrate, wrong book can outrank an uncached correct one, and nothing is dropped for being irrelevant. [CODE: `SearchRanker.score`]
@@ -51,6 +62,7 @@ G5. Nothing regresses: playback, progress saving, sync and DSP behave as today.
 
 ## 7. Acceptance criteria (checkable; thresholds are proposals Luke can edit)
 Search quality
+- AC-S0. Search logs through Timber when logging is on: for each search, the query and each variant sent, per provider the result count, latency in ms and error text, and the top 10 final rows with score. Keys, tokens and hashes stay redacted by the existing `Redactor`. A unit test checks the log lines and the redaction. Luke re-exports a diagnostic package after one real search to supply real data for AC-S1 and AC-S7.
 - AC-S1. A fixture file `app/src/test/resources/search_queries.json` holds at least 25 queries (title only, title + author, misspelt, series entries, ISBN, ASIN) with the expected book per query and recorded, saved provider responses. A JVM test replays them with no network. For at least 85 percent of queries the expected book is in the top 3 rows, and for at least 95 percent it is in the top 10. The test fails below those numbers.
 - AC-S2. `SearchRanker` has a relevance floor: a result whose title shares fewer than half of the query's meaningful words (after normalisation) is dropped or ranked below every matching result, covered by unit tests, including the "cached wrong book vs uncached right book" case.
 - AC-S3. A query parser splits "title by author" and "author - title" forms and normalises case, punctuation, leading "the", and edition words. Unit tests cover at least 10 inputs.
@@ -77,10 +89,10 @@ Non-regression
 Audio DSP tuning, Audiobookshelf sync behaviour, the native isolator, the updater, CI changes. They are listed in the log below and stay as they are unless asked.
 
 ## 9. Open questions for Luke
-1. Which exact searches give bad results today (a few title + what you expected)? They become the first fixture queries for AC-S1.
-2. Is a TorBox key always present on your phone, or do you want the free sources to work without it (AC-S5)?
-3. Which UI theme do you actually use, and is the four-theme setup worth keeping, or should one be the default and the rest removed?
-4. Can you share one saved result page from AudiobookBay and Full Length Audiobooks (or run the app and export a diagnostic package) so parser fixtures are real (AC-S7)?
+1. Which exact searches give bad results today (a few titles + the book you expected)? Until named, the seed query is `Robin Hobb Assassin's Apprentice` (inferred from the Library, E3).
+2. Answered by the Settings screenshot: a TorBox key is set (E2). AC-S5 stays for fresh installs; say if you want it dropped.
+3. Answered: theme is Vinyl & Brass (E-screenshot). Keep all four themes, or make Vinyl & Brass the default and drop the rest?
+4. The export had an empty log (E1). After the AC-S0 logging ships, one search plus a new export gives real provider data; a saved AudiobookBay or Full Length Audiobooks result page would also work now.
 
 ---
 
