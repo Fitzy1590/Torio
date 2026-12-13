@@ -30,7 +30,7 @@ Source: `torio-diagnostics-20261213-212443.zip` and two screenshots (Player, Set
 - E5. Studio chain, exciter and neural isolation are ON in Settings, but the export says "Float pipeline badge: not active" and "Isolator: not running"; the Player says "Starts with the next track". The Phase 5/3 notes say these need an app restart. [export + screenshot]
 - E6. The "Pure Voice: ON" pill and its hint use a monospace font, which the Phase 7 revision said to avoid. [screenshot; U1 not visible here]
 - E7. The torrent engine shows `session=false, active=0`; the DB is `PLAIN` (integrity ok), so the SQLCipher migration did not leave an encrypted DB on this device. [export]
-- Seed test query (inferred, not named by Luke): `Robin Hobb Assassin's Apprentice`, expected book = Robin Hobb, Assassin's Apprentice (Farseer Trilogy book 1, read by Paul Boehmer per the cover). Use as fixture query 1 until Luke names others.
+- Named test queries (Luke, 2026-12-13): (1) `Dungeon Crawler Carl`, expected book = Dungeon Crawler Carl (Matt Dinniman, book 1); (2) `Assassin's Apprentice by Robin Hobb`, expected book = Assassin's Apprentice (Farseer Trilogy book 1; the library copy is read by Paul Boehmer). Luke says both give poor results; what exactly is wrong (nothing found, wrong books, wrong edition) is not stated. Query 2 also exercises the "title by author" form (AC-S3). These are fixture queries 1 and 2 for AC-S1.
 
 ## 4. Known problems (why results feel poor)
 Each item names the evidence. Items marked [INFERRED] are likely causes, not measured.
@@ -89,9 +89,9 @@ Non-regression
 Audio DSP tuning, Audiobookshelf sync behaviour, the native isolator, the updater, CI changes. They are listed in the log below and stay as they are unless asked.
 
 ## 9. Open questions for Luke
-1. Which exact searches give bad results today (a few titles + the book you expected)? Until named, the seed query is `Robin Hobb Assassin's Apprentice` (inferred from the Library, E3).
-2. Answered by the Settings screenshot: a TorBox key is set (E2). AC-S5 stays for fresh installs; say if you want it dropped.
-3. Answered: theme is Vinyl & Brass (Settings screenshot). Keep all four themes, or make Vinyl & Brass the default and drop the rest?
+1. (Partly answered.) Which exact searches give bad results today (a few titles + the book you expected)? Answered with two titles (see the named test queries in section 3b); still open: what was wrong in each (no results, wrong books, wrong edition).
+2. Answered: Luke says a TorBox key is always set (E2). AC-S5 stays for fresh installs; say if you want it dropped.
+3. Theme is Vinyl & Brass (Luke confirmed). Keep all four themes, or make Vinyl & Brass the default and drop the rest?
 4. The export had an empty log (E1). After the AC-S0 logging ships, one search plus a new export gives real provider data; a saved AudiobookBay or Full Length Audiobooks result page would also work now.
 
 ---
