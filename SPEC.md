@@ -28,7 +28,7 @@ Source: `torio-diagnostics-20261213-212443.zip` and two screenshots (Player, Set
 - E3. Library holds "Robin Hobb-Assassin's Apprentice" with cover, 28 chapters, played from 0:00:49, so at least one source path (title shape `Author-Title`, track file `001-AssassinsApprentice`) works end to end. The title is a raw release name and the Player subtitle is a raw file name. [screenshot]
 - E4. Player shows a 0:45:38 total beside a "Whole book" switch that is on, "1% of book listened", and a scrubber dot at the far right at 0:00:49. This looks like the whole-book scrubber showing a per-track length; unconfirmed. [INFERRED from screenshot]
 - E5. Studio chain, exciter and neural isolation are ON in Settings, but the export says "Float pipeline badge: not active" and "Isolator: not running"; the Player says "Starts with the next track". The Phase 5/3 notes say these need an app restart. [export + screenshot]
-- E6. The "Pure Voice: ON" pill and its hint use a monospace font, which the Phase 7 revision said to avoid. The Player and Settings use emoji-free text, so U1 applies to Search only. [screenshot; U1 not visible here]
+- E6. The "Pure Voice: ON" pill and its hint use a monospace font, which the Phase 7 revision said to avoid. [screenshot; U1 not visible here]
 - E7. The torrent engine shows `session=false, active=0`; the DB is `PLAIN` (integrity ok), so the SQLCipher migration did not leave an encrypted DB on this device. [export]
 - Seed test query (inferred, not named by Luke): `Robin Hobb Assassin's Apprentice`, expected book = Robin Hobb, Assassin's Apprentice (Farseer Trilogy book 1, read by Paul Boehmer per the cover). Use as fixture query 1 until Luke names others.
 
@@ -91,7 +91,7 @@ Audio DSP tuning, Audiobookshelf sync behaviour, the native isolator, the update
 ## 9. Open questions for Luke
 1. Which exact searches give bad results today (a few titles + the book you expected)? Until named, the seed query is `Robin Hobb Assassin's Apprentice` (inferred from the Library, E3).
 2. Answered by the Settings screenshot: a TorBox key is set (E2). AC-S5 stays for fresh installs; say if you want it dropped.
-3. Answered: theme is Vinyl & Brass (E-screenshot). Keep all four themes, or make Vinyl & Brass the default and drop the rest?
+3. Answered: theme is Vinyl & Brass (Settings screenshot). Keep all four themes, or make Vinyl & Brass the default and drop the rest?
 4. The export had an empty log (E1). After the AC-S0 logging ships, one search plus a new export gives real provider data; a saved AudiobookBay or Full Length Audiobooks result page would also work now.
 
 ---
