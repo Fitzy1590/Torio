@@ -44,6 +44,7 @@ Order is by expected effect on "results are poor", then UI. Each item lists the 
 10. Settings regroup into sections (keys, audio, sync, diagnostics, appearance).
 11. Library text search and sort.
 12. Player check: whole-book scrubber total vs per-track length (E4), raw release name as title and raw file name as subtitle, monospace Pure Voice pill (E4, E6).
+12b. Theme refresh (mocks only so far, `docs/theme-mocks/`): improve Vinyl & Brass and make it the default (new installs and `TorioTheme.of` fallback); add candidate themes AMOLED Black, Material You (dynamic colour), Frosted Glass, Editorial Paper (first light theme), Tactical Slate. Build only the ones Luke picks after reviewing the mocks. Needs: light colour scheme path in `Theme.kt`, JetBrains Mono bundled if Slate is chosen, Dynamic colour from cover if Material You is chosen.
 13. Carry-over from earlier phases, unchanged priority: device-test streaming, sync and DSP; release-signed APK; live spectrum; in-app licence screen.
 
 ## Open questions

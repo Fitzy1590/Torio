@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Inter;src:url(../../../app/src/main/res/font/inter_var.ttf);font-weight:100 900}
+@font-face{font-family:Fraunces;src:url(../../../app/src/main/res/font/fraunces_var.ttf);font-weight:100 900}
+@font-face{font-family:Outfit;src:url(../../../app/src/main/res/font/outfit_var.ttf);font-weight:100 900}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1680px;background:#EDE9E1;font-family:Inter;color:#1d1a16;padding:40px}
+h1{font:600 30px Fraunces;margin-bottom:4px}p.s{color:#6b6256;margin-bottom:24px;font-size:14px}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.c{border-radius:16px;padding:20px;border:1px solid rgba(0,0,0,.12)}
+.c h2{font-size:22px;margin-bottom:2px}.c .t{font-size:12.5px;opacity:.75;margin-bottom:14px}
+.sw{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:14px}
+.sw div{height:64px;border-radius:8px;border:1px solid rgba(128,128,128,.35);font-size:10px;padding:5px;display:flex;flex-direction:column;justify-content:flex-end;line-height:1.2}
+.ty{border-top:1px solid;padding-top:12px;margin-top:6px}
+.ty .a{font-size:26px;font-weight:600;line-height:1.15}.ty .b{font-size:14px;margin-top:6px}.ty .m{font-size:12px;margin-top:6px}
+.ct{font-size:11.5px;margin-top:10px;opacity:.9;line-height:1.5}
+</style></head><body>
+<h1>Torio theme palettes and type</h1><p class="s">Six candidate themes. Hex values are the proposed Theme.kt tokens. Contrast is WCAG 2.x, computed live. Fonts marked bundled already ship in res/font.</p>
+<div class="g" id="g"></div>
+<script src="themes.js"></script><script>
+function hex(c){ if(c.startsWith('rgba')){return null} return c }
+function lum(h){const n=parseInt(h.slice(1),16),f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(n>>16&255)+.7152*f(n>>8&255)+.0722*f(n&255)}
+function cr(a,b){const x=lum(a),y=lum(b);return ((Math.max(x,y)+.05)/(Math.min(x,y)+.05))}
+const out=[];
+document.getElementById('g').innerHTML=Object.entries(THEMES).map(([k,t])=>{
+ const base=t.bg;
+ const solid=(v)=>v.startsWith('#')?v:(t.dark?'#2A323D':'#EAE3D5');
+ const sws=[['bg',t.bg],['surface',t.surface],['high',t.high],['text',t.text],['muted',t.muted],['accent',t.accent]];
+ const c1=cr(t.text,base),c2=cr(t.muted,base),c3=cr(t.onAccent,t.accent),c4=cr(t.accent,base);
+ out.push([k,c1.toFixed(1),c2.toFixed(1),c3.toFixed(1),c4.toFixed(1)]);
+ const f=(x)=>x>=7?'AAA':x>=4.5?'AA':x>=3?'large only':'FAIL';
+ return `<div class="c" style="background:${t.bg};color:${t.text};border-color:${t.line}"><h2 style="font-family:${t.title}">${t.name}</h2><div class="t">${t.tag}. ${t.note}</div>
+ <div class="sw">${sws.map(([n,v])=>`<div style="background:${v};color:${(n==='bg'||n==='surface'||n==='high')?t.text:(lum(solid(v))>.4?'#111':'#fff')}"><b>${n}</b>${v.startsWith('#')?v:'glass'}</div>`).join('')}</div>
+ <div class="ty" style="border-color:${t.line}"><div class="a" style="font-family:${t.title}">Assassin's Apprentice</div><div class="b" style="font-family:${t.body}">Robin Hobb · Farseer Trilogy, Book 1 — body text, Inter</div>
+ <div class="m" style="font-family:'${t.mono}';color:${t.muted}">M4B · 512 MB · 64 kbps · 0:18:42</div></div>
+ <div class="ct">Titles: ${t.titleFont} · Radius ${t.r}/${t.rBig}dp<br>Text on bg ${c1.toFixed(1)}:1 ${f(c1)} · Muted ${c2.toFixed(1)}:1 ${f(c2)}<br>Button label on accent ${c3.toFixed(1)}:1 ${f(c3)} · Accent on bg ${c4.toFixed(1)}:1 ${f(c4)}</div></div>`}).join('');
+window.__contrast=out;document.fonts.ready.then(()=>document.body.dataset.ready=1);
+</script></body></html>
