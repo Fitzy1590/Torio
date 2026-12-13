@@ -1,3 +1,116 @@
+# Torio product spec (current state and improvement goals)
+
+How to read this file: Part 1 is the product spec and the review criteria for the UI/UX and search improvement work. The older phase-by-phase decision log (US-1 to US-27) is kept unchanged below as the "Appendix: decision log". Claims are grounded in code read on 2026-12-13 (`main` at e8511c1). Tags: [CODE] read in the source, [DOCS] stated in repo docs but not checked on a device, [INFERRED] reasoned from code, not observed running. Nothing in this repo has been device-tested, so no behaviour below is confirmed on a phone.
+
+## 1. What Torio is
+Native Android audiobook player (`com.fitzy.torio`, minSdk 26, target 35) that finds audiobooks from several sources, streams or downloads them (mainly through a TorBox account, also direct torrents and direct MP3/M4B links), and plays them with spoken-word audio processing. Progress is stored in Room every 3 s and can sync to Audiobookshelf. [CODE: CLAUDE.md, `Media3AudioService`, `sync/`]
+
+## 2. Architecture (one paragraph per layer)
+- `data/`: Room entities for books, tracks and progress (encrypted with SQLCipher, plain fallback), `Settings` (all keys and switches), `SyncRepository` with `LocalSyncRepository`. [CODE: `Db.kt`, `DbCipher.kt`]
+- `net/`: `TorBoxApiClient` (cloud list, cache check, add, links), `IndexSearchClient` (Pirate Bay apibay cat 102 and Knaben), `SourceParser` (codec, bitrate, size, video filter), `SourceResult`, `BookRepository` (search orchestration, saving books, cover lookup via iTunes then Open Library), `Updater`. [CODE: `Net.kt`, `BookRepository.kt`]
+- `search/`: `AudiobookBayScraper`, `FullLengthAudiobooksScraper`, `InternetArchiveClient` (LibriVox), `SearchRanker` (0-100 score), `SearchGroups` (UI grouping by provider). [CODE]
+- `torrent/`: libtorrent4j sequential streaming through an in-process Media3 data source, plus chapter parsing from a partial M4B. [CODE]
+- `player/` and `audio/`: Media3 service, chapters, Undo Jump, auto-rewind, sleep timer, Studio voice chain (float FIR EQ, de-esser), native DeepFilterNet3 isolator (JNI, off by default). [CODE]
+- `ui/`: Compose screens in one 388-line `Screens.kt` (Search, Library, Player, Settings), `TorioViewModel`, `Theme.kt` with four selectable themes. Navigation has no animation by design. [CODE]
+- Manual DI via `TorioApp.container`. Cross-device data only through `SyncRepository`. [CODE: CLAUDE.md]
+
+## 3. Search today (how a query runs) [CODE: `BookRepository.search`]
+1. A pasted `magnet:` link short-circuits to one "Your magnet (direct)" row.
+2. Without a TorBox key the whole search stops with "Add your TorBox key in Settings", so the free sources (Full Length Audiobooks, LibriVox, AudiobookBay) are unreachable without a key.
+3. Sources queried: TorBox cloud (torrent + usenet list filtered by text), apibay and Knaben (for the raw query and for "<query> Unabridged"; a third variant only when the query is an ISBN or ASIN), AudiobookBay scrape (up to 6 post pages), Full Length Audiobooks scrape (up to 5 post pages), Internet Archive LibriVox (up to 5 metadata calls).
+4. Only the index queries run in parallel (a 3-thread pool). The scrapers, cache check and Internet Archive then run one after another on one thread. Nothing is shown until everything has finished. [INFERRED from the sequential code: slow with several providers]
+5. Results are filtered to audiobooks, deduped by info hash, scored by `SearchRanker`, and shown grouped by provider in collapsible groups.
+
+## 3b. Evidence from Luke's diagnostic export and screenshots (2026-12-13)
+Source: `torio-diagnostics-20261213-212443.zip` and two screenshots (Player, Settings). Device: Samsung SM-F956B (foldable, arm64-v8a, 11 GB RAM).
+- E0. Luke (2026-12-13): searches return wrong but similar results, and adding TorBox results to the library often fails. Luke says it fails on CACHED (Instant) results, so the uncached-timeout cause (P11) is not the main explanation. Matches P1, P2, P6 (ranking) and P11 to P15 (add flow) below. Which error text appears on a failed add is not yet known.
+- E1. `log.txt` is "log is on but empty". Logging was ON, so the export holds no search queries, provider counts, errors or timings. Search code has no Timber calls (the Phase 6 note says one-line Timber calls exist only where added). Consequence: the real cause of poor results cannot be read from this export. Every search-quality claim in section 4 is therefore still code-derived, not observed. [CODE + export]
+- E2. Settings show a TorBox key is set, so the "no key blocks search" problem (P3) does not hit Luke's device; it only affects fresh installs. AudiobookBay address is `https://audiobookbay.lu`. [screenshot]
+- E3. Library holds "Robin Hobb-Assassin's Apprentice" with cover, 28 chapters, played from 0:00:49, so at least one source path (title shape `Author-Title`, track file `001-AssassinsApprentice`) works end to end. The title is a raw release name and the Player subtitle is a raw file name. [screenshot]
+- E4. Player shows a 0:45:38 total beside a "Whole book" switch that is on, "1% of book listened", and a scrubber dot at the far right at 0:00:49. This looks like the whole-book scrubber showing a per-track length; unconfirmed. [INFERRED from screenshot]
+- E5. Studio chain, exciter and neural isolation are ON in Settings, but the export says "Float pipeline badge: not active" and "Isolator: not running"; the Player says "Starts with the next track". The Phase 5/3 notes say these need an app restart. [export + screenshot]
+- E6. The "Pure Voice: ON" pill and its hint use a monospace font, which the Phase 7 revision said to avoid. [screenshot; U1 not visible here]
+- E7. The torrent engine shows `session=false, active=0`; the DB is `PLAIN` (integrity ok), so the SQLCipher migration did not leave an encrypted DB on this device. [export]
+- Named test queries (Luke, 2026-12-13): (1) `Dungeon Crawler Carl`, expected book = Dungeon Crawler Carl (Matt Dinniman, book 1); (2) `Assassin's Apprentice by Robin Hobb`, expected book = Assassin's Apprentice (Farseer Trilogy book 1; the library copy is read by Paul Boehmer). Luke says both give poor results; what exactly is wrong (nothing found, wrong books, wrong edition) is not stated. Query 2 also exercises the "title by author" form (AC-S3). These are fixture queries 1 and 2 for AC-S1.
+
+## 4. Known problems (why results feel poor)
+Each item names the evidence. Items marked [INFERRED] are likely causes, not measured.
+- P1. No relevance floor. The ranker gives title-word overlap at most 14 of 100 points, so a cached, high-bitrate, wrong book can outrank an uncached correct one, and nothing is dropped for being irrelevant. [CODE: `SearchRanker.score`]
+- P2. Query handling is naive. The raw string goes to every source. There is no author/title split, no normalisation (case, punctuation, "the", series numbers such as "Book 2"), no typo tolerance, and the spec'd "Title Author" query does not exist (the queries are `q`, `q Unabridged`, and an ID query). Knaben always gets " audiobook" appended and is not limited to the audio category. [CODE]
+- P3. Key wall. Free sources are hidden behind the TorBox key check. [CODE]
+- P4. Slow and all-or-nothing. Sequential scraping and no incremental results; a slow or blocked mirror delays everything. The progress log says network timeouts are 15 s / 45 s, so one dead mirror can add up to that per request. [DOCS/INFERRED]
+- P5. Source parsing is fragile. The AudiobookBay and Full Length Audiobooks CSS selectors and the apibay/Knaben/checkcached response shapes were written from memory and never run against the live sites (the docs say so repeatedly). Any failure shows up as an error line, so real recall is unknown. [DOCS + CODE]
+- P6. Weak duplicate handling. Grouping uses exact equality of a normalised title, so "Dune - Frank Herbert (Unabridged)" and "Frank Herbert - Dune" stay separate. The ranker returns best + alternates, but `BookRepository.search` flattens them back into one list, so the "one collapsible header per book" behaviour in `.claude/rules/search-ranker.md` is not reached. [CODE]
+- P7. Ranking signals are proxies. "M4B with chapters" is scored as codec == M4B; duration match uses size/bitrate; `cached` is only set for hashes that passed through the TorBox cache check (not for Full Length Audiobooks or Internet Archive). `SourceResult.quality` exists but is unused by the ranker. [CODE]
+- P8. Results are bare text rows. No cover, author, narrator, length or score appears in a result row, although US-25 promised a score badge and provider filter badges. Covers are only fetched after a book is saved. [CODE: `SourceCard`, `lookupCover`]
+- P9. Internet Archive covers only the LibriVox collection, and its Lucene query puts the raw text in `title:(...) OR creator:(...)`, which may match any word rather than the phrase. [CODE/INFERRED]
+- P11. Cached-add path, candidate causes. Luke reports the failure on cached results, so the list below is ordered for that case. None is confirmed; each says what would confirm it. Path read: `checkcached` marks the hash, then `ensureInAccount` calls `createtorrent` and polls `mylist` (10 x 1.5 s) until the file list is non-empty, then `saveSource` keeps files with extensions m4b, mp3, m4a, aac, flac, ogg, opus, wav. [CODE: `Net.kt`, `BookRepository.saveSource`]
+  - P11a. "Instant" may be wrong. `cachedHashes` accepts three response shapes and, for the object shape, treats every key as cached. If TorBox lists non-cached hashes with a false/null value, they would all show as Instant and then behave as uncached (15 s timeout, "still preparing"). Hash-only cache check also says nothing about the files inside. [CODE; UNCERTAIN, only a captured `checkcached` response confirms]
+  - P11b. TorBox failure hidden behind a generic message. `call()` checks only the HTTP status. A 200 reply with `success:false` (plan restriction, active or hourly create limit, rate limit) leaves no torrent id, and the code then polls and reports "still preparing". A 4xx/429 shows only the first 120 characters. Possible: a limit on creating torrents per hour that bulk-adding hits. [CODE; the API behaviour is UNCERTAIN, the add log (AC-S0) shows the real `success`/`detail`]
+  - P11c. The new torrent is found by scanning the whole `mylist` by hash on every poll. `createtorrent` returns the new id, but `ensureInAccount` polls without using `mylist?id=`; if TorBox pages or caps the full list, or the hash differs in form (case, base32), the new item is not found. [CODE; UNCERTAIN whether the list is capped]
+  - P11d. Files empty or in a different state right after add. A cached torrent may appear in `mylist` with an empty or partial `files` list for a moment, or with a state other than ready; the code treats only "non-empty files" as success and ignores the state field. [CODE; UNCERTAIN, needs a captured `mylist` response]
+  - P11e. Wrong files for the book. Only file extensions are checked. A cached torrent that is a multi-book bundle, has a bonus/sample folder, or has files named differently from the title is accepted whole, and an archive-only or unusual-extension torrent fails with "No audio files found in this source (...)". [CODE]
+  - P11f. Sent magnet has no trackers (hash + title only). For cached torrents this should not matter. [CODE; low likelihood]
+  - P11g. Account limits, for example a free plan that cannot add torrents, would give a 403 text from TorBox. [UNCERTAIN, no evidence]
+- P12. Failed adds are invisible and leave debris: the error shows as one red line at the top of the Search list and is replaced by the next action; nothing is logged; a half-added torrent stays in the TorBox cloud and later shows as a "TorBox Cloud" result. For uncached results the 15 s wait (about 10 polls) will fail by design. [CODE + DOCS]
+- P10. Silent narrowing: results under 5 MB are dropped, results with unknown size pass, and results are never re-queried or paged. [CODE]
+
+## 5. Known problems (UI/UX) [CODE: `Screens.kt`, `ui/rules`]
+- U1. Search rows use emoji status dots and bracketed group labels (`[AudioBookBay - Magnet] (3)`), which sits against the Phase 7 revision in the log below ("badges become dots + plain text") and Luke's no-emoji-buttons preference. [CODE + DOCS]
+- U2. Three equal-weight buttons (Stream Live, Download, Add to library) on every row; no single primary action and no detail view.
+- U3. Only one text field and a spinner on the Search tab: no recent searches, suggestions, filters (format, source, cached only) or sort control, and no empty-state guidance beyond "No results".
+- U4. All screens live in one `Screens.kt`; the Phase 7 plan to split it and add the two-pane tablet layout, live spectrum and dual-timeline redesign is not done. [DOCS]
+- U5. Settings is one long scrolling screen mixing keys, DSP, sync, diagnostics and themes. [INFERRED from `SettingsScreen` and the Phase 7 notes]
+- U6. Library has filters (All, In progress, Downloaded, Finished) and a hero card, but no text search or sort control in the library. [DOCS + INFERRED]
+
+## 6. Goals
+G1. Search returns the book the user typed in the top 3 rows for typical queries, with the best playable source first.
+G2. Results appear progressively, and the free sources work without a TorBox key.
+G3. A result row tells the user what the book is (cover, title, author, narrator, length) and why it ranks where it does (cached, M4B, bitrate, seeds).
+G4. The UI feels like one designed product across Search, Library, Player and Settings, usable one-handed, with 44 dp touch targets and no unexplained jargon.
+G5. Nothing regresses: playback, progress saving, sync and DSP behave as today.
+
+## 7. Acceptance criteria (checkable; thresholds are proposals Luke can edit)
+Search quality
+- AC-S0. Search and add flows log through Timber when logging is on. Add attempts: result id/provider, cached flag, each TorBox call (endpoint name, HTTP status, raw TorBox response body for `checkcached`, `createtorrent` and `mylist` (hashes and tokens redacted, truncated to 2 KB), TorBox `success`/`error`/`detail` fields, elapsed ms), poll count, final outcome and the exact error shown to the user. For each search, the query and each variant sent, per provider the result count, latency in ms and error text, and the top 10 final rows with score. Keys, tokens and hashes stay redacted by the existing `Redactor`. A unit test checks the log lines and the redaction. Luke re-exports a diagnostic package after one real search to supply real data for AC-S1 and AC-S7.
+- AC-S1. A fixture file `app/src/test/resources/search_queries.json` holds at least 25 queries (title only, title + author, misspelt, series entries, ISBN, ASIN) with the expected book per query and recorded, saved provider responses. A JVM test replays them with no network. For at least 85 percent of queries the expected book is in the top 3 rows, and for at least 95 percent it is in the top 10. The test fails below those numbers.
+- AC-S2. `SearchRanker` has a relevance floor: a result whose title shares fewer than half of the query's meaningful words (after normalisation) is dropped or ranked below every matching result, covered by unit tests, including the "cached wrong book vs uncached right book" case.
+- AC-S3. A query parser splits "title by author" and "author - title" forms and normalises case, punctuation, leading "the", and edition words. Unit tests cover at least 10 inputs.
+- AC-S4. Near-duplicate releases (author/title order swapped, edition words, bracket text) collapse under one header whose child count is shown; test with at least 5 title pairs.
+- AC-S5. With no TorBox key, searching still queries Full Length Audiobooks, Internet Archive and AudiobookBay, and the TorBox-only rows show a "needs TorBox key" hint instead of blocking search. Unit test on `BookRepository.search` with a fake client.
+- AC-S6. Providers run concurrently with a per-provider timeout of at most 10 s. The first results are emitted as soon as one provider returns; one failing provider does not remove the others (existing behaviour, keep a test). A fake-clock test shows total latency is about the slowest provider, not the sum.
+- AC-S9. Add to library is honest and resilient: TorBox `success=false` or an error `detail` is surfaced verbatim (not as "still preparing"); an uncached torrent is queued and the UI says "TorBox is downloading this, X% done, it will appear in Library when ready" (a pending library state with a retry or background check) instead of failing after 15 s; the original magnet with trackers is sent when known. Unit tests with a fake TorBox server cover: `checkcached` in list, object and false-valued shapes (only truly cached hashes become Instant), cached success using the id from `createtorrent`, uncached then ready, `success=false`, HTTP 4xx/429, empty file list, archive-only torrent.
+- AC-S10. A failed add shows a persistent error on the row it belongs to (not one shared line at the top), and does not leave an unlabelled half-added torrent without telling the user.
+- AC-S7. Scraper and index parsers each have a saved real response fixture (HTML/JSON captured from the live site by Luke or a device with network) in `app/src/test/resources/`, not synthetic data, and the parsers pass on them.
+- AC-S8. Each result row can show author, narrator (when the source has it), estimated length, and the 0-100 score with a one-line reason such as "Cached, M4B, 96 kbps". Unit test the reason string.
+
+UI/UX
+- AC-U1. No emoji in the UI and no hex literals outside `Theme.kt` (grep-checkable).
+- AC-U2. Every tappable element is at least 44 dp (Compose test or lint-style check on the Search, Library and Player screens).
+- AC-U3. Search rows have one primary action (Play) with Download and Add to library in an overflow or detail sheet.
+- AC-U4. Search has an idle state (recent searches), an empty state with a reason and a next step, an error state per provider, and filter chips for format and "Instant only".
+- AC-U5. `Screens.kt` is split by screen with no behaviour change; `./gradlew assembleDebug` and `./gradlew check --offline` pass before and after.
+- AC-U6. Width of at least 600 dp uses a two-pane layout (list + detail) on Library and Search (Compose preview or screenshot test).
+
+Non-regression
+- AC-R1. `./gradlew check --offline` and `./gradlew assembleDebug` pass; existing 55+ JUnit tests still pass.
+- AC-R2. No change to `ProgressDao` write cadence (3 s), `SyncRepository` routing, API key handling, `.github/workflows/**`, or any env/secret file.
+- AC-R3. Every new provider or parser fix ships with a failing-first test (rule from `.claude/rules/search-ranker.md`).
+
+## 8. Out of scope for this effort
+Audio DSP tuning, Audiobookshelf sync behaviour, the native isolator, the updater, CI changes. They are listed in the log below and stay as they are unless asked.
+
+## 9. Open questions for Luke
+1. (Partly answered.) Which exact searches give bad results today (a few titles + the book you expected)? Answered with two titles (see the named test queries in section 3b); still open: what was wrong in each (no results, wrong books, wrong edition).
+2. Answered: Luke says a TorBox key is always set (E2). AC-S5 stays for fresh installs; say if you want it dropped.
+3. Theme is Vinyl & Brass (Luke confirmed). Keep all four themes, or make Vinyl & Brass the default and drop the rest?
+3b. What exact error text appears when adding a TorBox result fails (for example "still preparing", "No audio files found", or a TorBox error)? Does it happen on rows marked Instant, on uncached rows, or both?
+4. The export had an empty log (E1). After the AC-S0 logging ships, one search plus a new export gives real provider data; a saved AudiobookBay or Full Length Audiobooks result page would also work now.
+
+---
+
+# Appendix: decision log (Phases 1-7, unchanged)
+
 # SPEC: Torio (com.fitzy.torio)
 Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice clarity, Room-backed progress/library, SyncRepository hook for Phase 2 Windows sync.
 

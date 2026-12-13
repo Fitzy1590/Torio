@@ -1,4 +1,59 @@
 # FEATURE_PROGRESS
+
+Status as of 2026-12-13 (`main` at e8511c1). Part 1 is the current status and backlog; the chronological build log from v0.1.0 to Phase 7 is kept unchanged below. Nothing has been verified on a device. See SPEC.md section 7 for the acceptance criteria each backlog item must meet.
+
+## Feature status (grounded in code unless noted)
+Legend: done = code exists and builds per the log; unverified = done in code but never run on a device or live site.
+
+| Area | Feature | Status |
+|---|---|---|
+| Search | TorBox cloud list (torrent + usenet) | done, unverified |
+| Search | apibay + Knaben indexes, TorBox cache check ("Instant") | done, response shapes unverified |
+| Search | AudiobookBay and Full Length Audiobooks scrapers | done, selectors unverified against live sites |
+| Search | Internet Archive / LibriVox | done, unverified |
+| Search | Pasted magnet link | done, unverified |
+| Search | 0-100 ranker, dedupe by hash, provider groups | done (title-overlap relevance weak, see backlog) |
+| Search | Progressive results, free sources without a key, query parsing, relevance floor | planned |
+| Library | Hero card, filters, cover tiles, Open Library / iTunes cover lookup | done, unverified |
+| Player | Chapters (M4B chpl, CUE, MP3 folder), Undo Jump, auto-rewind, sleep timer, speed 0.5-3.5x | done, unverified |
+| Audio | Voice clarity, skip silence, studio chain, Pure Voice pill, neural isolator (off by default) | done, unverified, untuned by ear |
+| Streaming | TorBox stream/download, libtorrent magnet streaming, streamed M4B chapters | done, unverified |
+| Sync | Audiobookshelf REST push + socket listener | done, not run against a real server |
+| Data | SQLCipher migration, diagnostics export | done, unverified on device |
+| UI | Four themes, bundled fonts, adaptive icon | done |
+| UI | Screen split, two-pane tablet layout, live spectrum, dual-timeline redesign, in-app licence screen | planned (Phase 7 leftovers) |
+| Release | Auto-update from GitHub releases, fixed signing key, CI build | done; release-signed APK not done |
+
+## In progress
+- Nothing in code. This docs PR sets the spec and backlog for the search and UI/UX improvement work.
+
+## Prioritised backlog
+Order is by expected effect on "results are poor", then UI. Each item lists the SPEC.md criteria it must satisfy.
+
+0. Search diagnostics first (AC-S0): the exported log was empty, so nothing about real searches is known yet. Add Timber lines for query variants, per-provider counts/latency/errors and the top 10 scored rows, then have Luke re-export after searching `Dungeon Crawler Carl` and `Assassin's Apprentice by Robin Hobb` (his two named bad searches; they are fixture queries 1 and 2).
+0b. Fix add-to-library for TorBox results (P11-P12, AC-S9, AC-S10): first confirm which of P11a-P11e it is from a logged add of a cached result; likely fixes are to surface TorBox `success`/`detail` verbatim, use the id returned by `createtorrent` with `mylist?id=`, read the torrent state, harden the `checkcached` parsing, and show a per-row error. Confirm the cause from the add logs first (AC-S0 now covers add attempts and TorBox responses).
+1. Search test harness: saved real provider responses plus a query fixture file and a JVM replay test that prints top-3 and top-10 hit rates. Needs real captures from Luke's device or network (AC-S1, AC-S7). Without it every later change is guesswork.
+2. Fix relevance: query parser (title/author split, normalisation), relevance floor, author match in the score, fuzzy duplicate grouping, and stop flattening ranker groups in `BookRepository.search` (AC-S2, AC-S3, AC-S4).
+3. Make free sources work without a TorBox key (AC-S5).
+4. Run providers concurrently with per-provider timeouts and emit results progressively into `SearchState` (AC-S6).
+5. Verify and repair each provider against live responses: AudiobookBay, Full Length Audiobooks, apibay, Knaben, checkcached, Internet Archive; widen Internet Archive beyond LibriVox only if wanted (AC-S7).
+6. Richer result rows: cover, author, narrator, length, score with reason, "Instant" and format chips; one primary Play action (AC-S8, AC-U3).
+7. Search screen states: recent searches, empty and per-provider error states, filter chips and sort (AC-U4).
+8. Split `Screens.kt` by screen with no behaviour change, then tablet two-pane layout (AC-U5, AC-U6).
+9. Remove emoji and hex literals from UI code; enforce 44 dp targets (AC-U1, AC-U2).
+10. Settings regroup into sections (keys, audio, sync, diagnostics, appearance).
+11. Library text search and sort.
+12. Player check: whole-book scrubber total vs per-track length (E4), raw release name as title and raw file name as subtitle, monospace Pure Voice pill (E4, E6).
+13. Carry-over from earlier phases, unchanged priority: device-test streaming, sync and DSP; release-signed APK; live spectrum; in-app licence screen.
+
+## Open questions
+See SPEC.md section 9 (failing example searches, TorBox-key assumption, theme choice, live page captures).
+
+---
+
+# Build log (v0.1.0 to Phase 7, unchanged)
+
+# FEATURE_PROGRESS
 Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/android, `./gradlew assembleDebug` passes.
 
 ## Done (v0.1.0)
