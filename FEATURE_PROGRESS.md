@@ -31,6 +31,7 @@ Legend: done = code exists and builds per the log; unverified = done in code but
 Order is by expected effect on "results are poor", then UI. Each item lists the SPEC.md criteria it must satisfy.
 
 0. Search diagnostics first (AC-S0): the exported log was empty, so nothing about real searches is known yet. Add Timber lines for query variants, per-provider counts/latency/errors and the top 10 scored rows, then have Luke re-export after searching `Dungeon Crawler Carl` and `Assassin's Apprentice by Robin Hobb` (his two named bad searches; they are fixture queries 1 and 2).
+0b. Fix add-to-library for TorBox results (P11-P15, AC-S9, AC-S10): surface TorBox errors, handle uncached torrents without a 15 s timeout, send the original magnet, per-row error. Confirm the cause from the add logs first (AC-S0 now covers add attempts and TorBox responses).
 1. Search test harness: saved real provider responses plus a query fixture file and a JVM replay test that prints top-3 and top-10 hit rates. Needs real captures from Luke's device or network (AC-S1, AC-S7). Without it every later change is guesswork.
 2. Fix relevance: query parser (title/author split, normalisation), relevance floor, author match in the score, fuzzy duplicate grouping, and stop flattening ranker groups in `BookRepository.search` (AC-S2, AC-S3, AC-S4).
 3. Make free sources work without a TorBox key (AC-S5).
