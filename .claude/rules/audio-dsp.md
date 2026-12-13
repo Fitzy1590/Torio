@@ -29,3 +29,6 @@ paths:
 - Pure Voice toggle: master switch over the isolator + chain. Switching ramps a dry/wet mix over 20-50 ms (equal-power) so there is no click; state is saved in `Settings`.
 - Latency target < 15 ms is not achievable with DeepFilterNet3 (see above); the UI states the real figure.
 - NNAPI/Vulkan: CPU only today; NNAPI needs every op (GRU) supported or it falls back per-partition. Measure `msPerHop` with and without before enabling.
+
+## Media3 1.5.1 processor rule (verified from source)
+- `DefaultAudioSink` runs custom processors only on the 16-bit path; float output drops them and disables Sonic speed and silence skipping. Never `setEnableFloatOutput(true)` with `setAudioProcessors`. Float DSP lives between `ToFloatProcessor` and `ToInt16DitherProcessor`.

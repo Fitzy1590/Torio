@@ -11,6 +11,12 @@ object PureVoiceState {
     val enabled = MutableStateFlow(true)
     @Volatile var profile = OutputProfile.EARBUD
     @Volatile var exciter = false
+    /** Speech loudness levelling inside the studio chain (Settings). */
+    @Volatile var leveling = true
+    /** Set when a different book starts so the loudness estimate is learned again. */
+    @Volatile var levelerReset = false
+    /** Plain-English state of the studio/isolator pipeline for Settings, the Pure Voice pill and the diagnostics export. */
+    val status = MutableStateFlow("Off in Settings")
     /** e.g. "32-Bit Float | 48kHz"; null while the studio chain is not part of the audio pipeline. */
     val badge = MutableStateFlow<String?>(null)
     /** Set by the neural isolator processor while it runs; read by the diagnostics export. */
