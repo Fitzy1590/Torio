@@ -17,6 +17,7 @@ Legend: done = code exists and builds per the log; unverified = done in code but
 | Library | Hero card, filters, cover tiles, Open Library / iTunes cover lookup | done, unverified |
 | Player | Chapters (M4B chpl, CUE, MP3 folder), Undo Jump, auto-rewind, sleep timer, speed 0.5-3.5x | done, unverified |
 | Audio | Voice clarity, skip silence, studio chain, Pure Voice pill, neural isolator (off by default) | done, unverified, untuned by ear |
+| Audio | Playback loop after Skip silence toggle (3 s back, silence) | open, cause unconfirmed; player/sink/DSP events now go to the diagnostic log (Settings > Diagnostic logging) |
 | Streaming | TorBox stream/download, libtorrent magnet streaming, streamed M4B chapters | done, unverified |
 | Sync | Audiobookshelf REST push + socket listener | done, not run against a real server |
 | Data | SQLCipher migration, diagnostics export | done, unverified on device |
