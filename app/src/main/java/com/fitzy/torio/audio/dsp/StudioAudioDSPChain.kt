@@ -57,6 +57,8 @@ class StudioAudioDSPChain : BaseAudioProcessor() {
         out.flip()
     }
 
+    override fun onFlush() { timber.log.Timber.tag("Dsp").i("studio flush (state kept)") }
+
     override fun onReset() { chains = emptyArray(); dry = emptyArray(); limiter = null; PureVoiceState.badge.value = null }
 
     private companion object { const val WIDE = 0.3 }   // side gain 1.0 -> 1.3 (+2.3 dB); mono input has no side so it is unchanged
