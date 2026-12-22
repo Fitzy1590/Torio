@@ -14,6 +14,7 @@ class FullLengthAudiobooksScraper(private val http: OkHttpClient) {
     /** Blocking: call from Dispatchers.IO. Opens at most [limit] post pages. */
     fun search(query: String, limit: Int = 5): List<SourceResult> {
         val list = parseList(get("$BASE/?s=${java.net.URLEncoder.encode(query, "UTF-8")}"), BASE).take(limit)
+        SearchLog.log { "Full Length Audiobooks listing: ${list.size} posts" }
         return list.mapNotNull { l ->
             val p = runCatching { parsePost(get(l.url), l.url) }.getOrNull() ?: return@mapNotNull null
             if (p.streams.isEmpty()) return@mapNotNull null

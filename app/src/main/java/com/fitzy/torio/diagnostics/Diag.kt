@@ -17,6 +17,7 @@ object Diag {
     @Synchronized fun setEnabled(on: Boolean) {
         if (on == enabled) return
         enabled = on
+        com.fitzy.torio.search.SearchLog.sink = if (on) { line -> Timber.tag("Search").i(line) } else null
         if (on) Timber.plant(tree) else { Timber.uproot(tree); synchronized(buf) { buf.clear() } }
     }
 

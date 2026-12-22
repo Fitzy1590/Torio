@@ -14,24 +14,29 @@ class BookRepository(private val c: AppContainer) {
         com.fitzy.torio.torrent.TorrentUri.parseMagnet(q)?.let { m ->
             return listOf(SourceResult("mag:${m.hash}", Provider.MAGNET, m.name, 0, SourceParser.parseCodec(m.name), 0, 0, false, m.hash, magnet = m.uri)) to emptyList()
         }
+        com.fitzy.torio.search.SearchLog.log { "search query='$q' torboxKey=${c.settings.torboxKey.isNotBlank()}" }
         // Without a key only the direct sources (Full Length Audiobooks, Internet Archive) can play anything.
         val keyed = c.settings.torboxKey.isNotBlank()
-        val (cloud, errors) = if (keyed) torbox.searchCloud(q).let { it.first to it.second.toMutableList() }
+        val (cloud, errors) = if (keyed) com.fitzy.torio.search.SearchLog.timed("TorBox cloud", { r: Pair<List<SourceResult>, List<String>> -> r.first.size }) { torbox.searchCloud(q) }.let { it.first to it.second.toMutableList() }
             else emptyList<SourceResult>() to mutableListOf("Add your TorBox key in Settings for torrent results")
         val queries = if (!keyed) emptyList() else listOfNotNull(q, "$q Unabridged", q.takeIf { Regex("""[0-9]{9,13}X?|B[0-9A-Z]{9}""").matches(it.trim()) }?.trim()).distinct()
+        com.fitzy.torio.search.SearchLog.log { "index variants=$queries" }
         val pairs = queries.map { qq -> java.util.concurrent.Callable { index.search(qq) } }.let { java.util.concurrent.Executors.newFixedThreadPool(3).run { try { invokeAll(it).map { f -> f.get() } } finally { shutdown() } } }
         val indexFound = pairs.flatMap { it.first }
         errors += pairs.flatMap { it.second }.distinct()
-        val abb = if (!keyed) emptyList() else runCatching { com.fitzy.torio.search.AudiobookBayScraper(c.http) { c.settings.abbUrl }.search(q) }.getOrElse { errors += "AudiobookBay: ${it.message}"; emptyList() }
+        val abb = if (!keyed) emptyList() else runCatching { com.fitzy.torio.search.SearchLog.timed("AudiobookBay", List<SourceResult>::size) { com.fitzy.torio.search.AudiobookBayScraper(c.http) { c.settings.abbUrl }.search(q) } }.getOrElse { errors += "AudiobookBay: ${it.message}"; emptyList() }
         val found = indexFound + abb
-        val cached = if (!keyed) emptySet() else runCatching { torbox.cachedHashes(found.mapNotNull { it.hash }.distinct()) }
+        val cached = if (!keyed) emptySet() else runCatching { com.fitzy.torio.search.SearchLog.timed("TorBox cache check", Set<String>::size) { torbox.cachedHashes(found.mapNotNull { it.hash }.distinct()) } }
             .getOrElse { errors += "TorBox cache check: ${it.message}"; emptySet() }
-        val fla = runCatching { com.fitzy.torio.search.FullLengthAudiobooksScraper(c.http).search(q) }.getOrElse { errors += "Full Length Audiobooks: ${it.message}"; emptyList() }
-        val ia = runCatching { com.fitzy.torio.search.InternetArchiveClient(c.http).search(q) }.getOrElse { errors += "Internet Archive: ${it.message}"; emptyList() }
+        val fla = runCatching { com.fitzy.torio.search.SearchLog.timed("Full Length Audiobooks", List<SourceResult>::size) { com.fitzy.torio.search.FullLengthAudiobooksScraper(c.http).search(q) } }.getOrElse { errors += "Full Length Audiobooks: ${it.message}"; emptyList() }
+        val ia = runCatching { com.fitzy.torio.search.SearchLog.timed("Internet Archive", List<SourceResult>::size) { com.fitzy.torio.search.InternetArchiveClient(c.http).search(q) } }.getOrElse { errors += "Internet Archive: ${it.message}"; emptyList() }
         val mine = cloud.mapNotNull { it.hash }.toSet()
         val fresh = found.filter { it.hash !in mine }.map { if (it.hash in cached) it.copy(cached = true) else it }
         val all = (cloud + com.fitzy.torio.search.SearchRanker.relevant(fresh + fla, q) + ia).filter { it.sizeBytes == 0L || it.sizeBytes > 5L shl 20 }
-        return com.fitzy.torio.search.SearchRanker.rank(all, q).flatMap { listOf(it.best) + it.alternates } to errors
+        val rows = com.fitzy.torio.search.SearchRanker.rank(all, q).flatMap { listOf(it.best) + it.alternates }
+        com.fitzy.torio.search.SearchLog.log { "found=${found.size + fla.size + ia.size + cloud.size} shown=${rows.size}" }
+        rows.take(10).forEach { r -> com.fitzy.torio.search.SearchLog.log { com.fitzy.torio.search.SearchLog.row(r, com.fitzy.torio.search.SearchRanker.score(r, q)) } }
+        return rows to errors
     }
 
     /** Creates the book + track rows and returns its id. */
