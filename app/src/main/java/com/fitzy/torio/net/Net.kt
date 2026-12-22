@@ -89,8 +89,15 @@ class TorBoxApiClient(private val http: OkHttpClient, private val key: () -> Str
 
     private fun call(req: Request.Builder): JsonObject {
         val r = req.header("Authorization", "Bearer ${key()}").build()
+        val start = System.currentTimeMillis()
         http.newCall(r).execute().use { resp ->
             val body = resp.body?.string().orEmpty()
+            com.fitzy.torio.search.SearchLog.log {
+                val name = r.url.encodedPath.substringAfterLast('/')   // never the query string: requestdl carries the key
+                val raw = if (name == "checkcached" || name == "createtorrent" || name == "mylist") " body=" + com.fitzy.torio.search.SearchLog.body(body) else ""
+                val o = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+                "TorBox $name HTTP ${resp.code} in ${System.currentTimeMillis() - start} ms success=${o?.str("success")} error=${o?.str("error")} detail=${o?.str("detail")}$raw"
+            }
             if (!resp.isSuccessful) error("TorBox ${resp.code}: ${body.take(120)}")
             return Json.parseToJsonElement(body).jsonObject
         }
@@ -159,8 +166,8 @@ class TorBoxApiClient(private val http: OkHttpClient, private val key: () -> Str
             val d = resp["data"] as? JsonObject
             id = d?.lng("torrent_id")?.takeIf { it > 0 } ?: d?.lng("usenetdownload_id")?.takeIf { it > 0 } ?: id
         }
-        repeat(10) {
-            find(id)?.takeIf { it.files.isNotEmpty() }?.let { return it }
+        repeat(10) { poll ->
+            find(id)?.takeIf { it.files.isNotEmpty() }?.let { t -> com.fitzy.torio.search.SearchLog.log { "add: files ready after ${poll + 1} polls" }; return t }
             Thread.sleep(1500)
         }
         error("TorBox is still preparing this ${if (usenet) "usenet download" else "torrent"}. Try again in a minute.")
@@ -182,8 +189,8 @@ class TorBoxApiClient(private val http: OkHttpClient, private val key: () -> Str
 class IndexSearchClient(private val http: OkHttpClient) {
     fun search(query: String): Pair<List<SourceResult>, List<String>> {
         val errors = mutableListOf<String>()
-        val a = runCatching { apibay(query) }.getOrElse { errors += "Pirate Bay index: ${it.message}"; emptyList() }
-        val b = runCatching { knaben(query) }.getOrElse { errors += "Knaben: ${it.message}"; emptyList() }
+        val a = runCatching { com.fitzy.torio.search.SearchLog.timed("apibay '$query'", List<SourceResult>::size) { apibay(query) } }.getOrElse { errors += "Pirate Bay index: ${it.message}"; emptyList() }
+        val b = runCatching { com.fitzy.torio.search.SearchLog.timed("Knaben '$query'", List<SourceResult>::size) { knaben(query) } }.getOrElse { errors += "Knaben: ${it.message}"; emptyList() }
         return (a + b).distinctBy { it.hash } to errors
     }
 

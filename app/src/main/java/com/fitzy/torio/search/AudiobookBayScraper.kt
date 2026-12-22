@@ -15,6 +15,7 @@ class AudiobookBayScraper(private val http: OkHttpClient, private val base: () -
         val links = Jsoup.parse(get("$b/?s=${java.net.URLEncoder.encode(query, "UTF-8")}"), b)
             .select("div.post .postTitle a[href], h2 a[href]").map { it.absUrl("href") to it.text().trim() }
             .filter { it.first.contains("/abss/") && it.second.isNotBlank() }.distinctBy { it.first }.take(limit)
+        SearchLog.log { "AudiobookBay listing: ${links.size} post links" }
         return links.mapNotNull { (url, title) ->
             val text = runCatching { Jsoup.parse(get(url), url).text() }.getOrNull() ?: return@mapNotNull null
             val hash = Regex("""(?i)Info Hash:?\s*([0-9a-f]{40})""").find(text)?.groupValues?.get(1)?.lowercase() ?: return@mapNotNull null

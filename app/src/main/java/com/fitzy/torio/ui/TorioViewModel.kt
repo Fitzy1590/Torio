@@ -122,15 +122,20 @@ class TorioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun logAdd(action: String, s: SourceResult) = com.fitzy.torio.search.SearchLog.log { "add $action id=${s.id} provider=${s.provider} cached=${s.cached}" }
+
     /** stream = play right away; otherwise queue an offline download. */
     fun pick(s: SourceResult, stream: Boolean, onStarted: () -> Unit) {
+        logAdd(if (stream) "stream" else "download", s)
         _search.value = _search.value.copy(busyId = s.id, messages = emptyList())
         viewModelScope.launch {
             try {
                 val id = withContext(Dispatchers.IO) { repo.saveSource(s) }
+                com.fitzy.torio.search.SearchLog.log { "add ok" }
                 if (stream) { player.open(id, play = true); onStarted() }
                 else { DownloadWorker.enqueue(getApplication(), id); _search.value = _search.value.copy(messages = listOf("Download started. Find it in Library.")) }
             } catch (e: Exception) {
+                com.fitzy.torio.search.SearchLog.log { "add failed, shown to user: ${e.message ?: "Failed"} (${e.javaClass.simpleName})" }
                 _search.value = _search.value.copy(messages = listOf(e.message ?: "Failed"))
             } finally { _search.value = _search.value.copy(busyId = null) }
         }
@@ -138,12 +143,15 @@ class TorioViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Saves a search result to the Library without streaming or downloading. */
     fun saveForLater(s: SourceResult) {
+        logAdd("save", s)
         _search.value = _search.value.copy(busyId = s.id, messages = emptyList())
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { repo.saveSource(s) }
+                com.fitzy.torio.search.SearchLog.log { "add ok" }
                 _search.value = _search.value.copy(messages = listOf("Added to Library."))
             } catch (e: Exception) {
+                com.fitzy.torio.search.SearchLog.log { "add failed, shown to user: ${e.message ?: "Failed"} (${e.javaClass.simpleName})" }
                 _search.value = _search.value.copy(messages = listOf(e.message ?: "Failed"))
             } finally { _search.value = _search.value.copy(busyId = null) }
         }
