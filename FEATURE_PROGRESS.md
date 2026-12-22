@@ -25,6 +25,11 @@ Legend: done = code exists and builds per the log; unverified = done in code but
 | UI | Screen split, two-pane tablet layout, live spectrum, dual-timeline redesign, in-app licence screen | planned (Phase 7 leftovers) |
 | Release | Auto-update from GitHub releases, fixed signing key, CI build | done; release-signed APK not done |
 
+## Code audit (2026-12-22)
+Fixed (JVM-tested where pure; nothing device-tested): re-adding a saved book wiped its downloads and durations; progress could be saved under the wrong book when switching; no playback error shown and Play could not retry; whole-book timeline wrong on first play; skip did not cross file boundaries; undo jump and auto-rewind leaked between books; deleting a book did not cancel its download; a slow old search could overwrite a new one; free sources needed a TorBox key; unrelated torrent titles and apostrophes hurt ranking; resampler boxed samples on the audio thread. CI now runs unit tests.
+
+Open: the app signing key and its password are committed in this public repo, so anyone can sign an APK that installs over Torio (changing the key forces a reinstall). Magnet metadata fetch holds the torrent engine lock for up to 60 s. Studio chain keeps state across seeks (no `onFlush`). Skip-silence loop still undiagnosed (event logging added). PR #2 looks superseded.
+
 ## In progress
 - Nothing in code. This docs PR sets the spec and backlog for the search and UI/UX improvement work.
 

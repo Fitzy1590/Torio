@@ -121,7 +121,7 @@ class TorBoxApiClient(private val http: OkHttpClient, private val key: () -> Str
                     val meta = t.name + " " + t.files.joinToString(" ") { it.name }
                     if (!SourceParser.isAudiobook(meta)) return@mapNotNull null
                     SourceResult("cloud:${if (nzb) "u" else "t"}${t.id}", Provider.TORBOX_CLOUD, t.name, t.size, SourceParser.parseCodec(meta),
-                        SourceParser.parseBitrate(t.name), 0, true, t.hash, null, t.id, nzb)
+                        SourceParser.parseBitrate(t.name), 0, true, t.hash.ifBlank { null }, null, t.id, nzb)
                 }
         }
         return mine to errors
@@ -155,6 +155,7 @@ class TorBoxApiClient(private val http: OkHttpClient, private val key: () -> Str
                 val form = FormBody.Builder().add("magnet", "magnet:?xt=urn:btih:$hash&dn=${enc(title)}").add("seed", "3").build()
                 call(Request.Builder().url("$base/torrents/createtorrent").post(form))
             }
+            if ((resp["success"] as? JsonPrimitive)?.booleanOrNull == false) error("TorBox: ${resp.str("detail") ?: resp.str("error") ?: "could not add this result"}")
             val d = resp["data"] as? JsonObject
             id = d?.lng("torrent_id")?.takeIf { it > 0 } ?: d?.lng("usenetdownload_id")?.takeIf { it > 0 } ?: id
         }

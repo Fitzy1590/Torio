@@ -54,6 +54,9 @@ val extractOrt = tasks.register<Copy>("extractOrt") {
 }
 tasks.configureEach { if (name.contains("CMake") || name.startsWith("generateJsonModel")) dependsOn(extractOrt) }
 
+// CI runs assembleDebug only; tie the unit tests to it so a failing test blocks the release.
+tasks.configureEach { if (name == "assembleDebug") dependsOn("testDebugUnitTest") }
+
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 dependencies {

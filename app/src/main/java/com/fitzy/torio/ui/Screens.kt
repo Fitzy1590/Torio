@@ -45,7 +45,7 @@ private enum class Tab(val label: String) { Search("Search"), Library("Library")
 fun TorioRoot(vm: TorioViewModel) {
     val theme by vm.theme.collectAsStateWithLifecycle()
     TorioMaterialTheme(theme) {
-        var tab by remember { mutableStateOf(Tab.Search) }
+        var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Tab.Search) }
         val upd by vm.update.collectAsStateWithLifecycle()
         val ctx = androidx.compose.ui.platform.LocalContext.current
         // Downloaded update is ready: open the system installer (the user confirms there).
@@ -107,7 +107,7 @@ private fun MiniPlayer(p: com.fitzy.torio.player.PlayerUi, vm: TorioViewModel, o
 @Composable
 private fun SearchScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
     val s by vm.search.collectAsStateWithLifecycle()
-    var q by remember { mutableStateOf("") }
+    var q by vm.query
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         OutlinedTextField(q, { q = it }, label = { Text("Search audiobooks") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { vm.runSearch(q) }),
@@ -173,7 +173,7 @@ private fun LibraryScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
     val names = listOf("All books", "In progress", "Downloaded", "Finished")
     val shown = books.filter { b ->
         val p = prog[b.id]
-        when (section) { 0 -> true; 1 -> p != null && !p.finished || (p == null && !b.downloaded)
+        when (section) { 0 -> true; 1 -> p != null && !p.finished
             2 -> b.downloaded; else -> p?.finished == true }
     }
     Column(Modifier.fillMaxSize()) {
@@ -271,6 +271,7 @@ private fun PlayerScreen(vm: TorioViewModel) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(if (whole) "Whole book" else "Chapter", Modifier.weight(1f)); Switch(whole, { whole = it; drag = null })
         }
+        p.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (p.undoVisible) FilledTonalButton({ vm.player.undoJump() }, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Undo, null); Text(" Undo jump") }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconButton({ vm.player.skip(-30_000) }) { Icon(Icons.Default.Replay30, "Back 30 seconds", Modifier.size(36.dp)) }
