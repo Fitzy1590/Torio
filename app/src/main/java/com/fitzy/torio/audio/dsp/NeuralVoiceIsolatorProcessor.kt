@@ -41,10 +41,11 @@ class NeuralVoiceIsolatorProcessor(private val ctx: Context, private val blockFr
         val cap = 8192
         if (outBuf.size < cap * ch) outBuf = FloatArray(cap * ch)
         val w = iso?.flush(outBuf, 0, cap) ?: 0
+        timber.log.Timber.tag("Dsp").i("neural end-of-stream tail=$w frames")
         if (w > 0) emit(outBuf, w)
     }
 
-    override fun onFlush() { iso?.reset() }
+    override fun onFlush() { timber.log.Timber.tag("Dsp").i("neural flush"); iso?.reset() }
     override fun onReset() { iso?.close(); iso = null }
 
     private fun emit(a: FloatArray, frames: Int) {

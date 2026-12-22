@@ -26,7 +26,7 @@ class Resample48kProcessor : BaseAudioProcessor() {
     }
 
     override fun onQueueEndOfStream() { rs?.let { emit(it.flush()) } }
-    override fun onFlush() { rs?.reset() }
+    override fun onFlush() { timber.log.Timber.tag("Dsp").i("resample flush"); rs?.reset() }
     override fun onReset() { rs = null }
 
     private fun emit(out: FloatArray) {

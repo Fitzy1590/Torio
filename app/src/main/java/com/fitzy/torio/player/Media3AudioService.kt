@@ -71,7 +71,9 @@ class Media3AudioService : MediaSessionService() {
         val http = OkHttpDataSource.Factory(c.http)
         val resolving = ResolvingDataSource.Factory(http) { spec: DataSpec ->
             if (spec.uri.scheme == "torbox") {
-                spec.withUri(Uri.parse(torbox.resolve(spec.uri)))
+                // Loader only handles IOException as a normal load error.
+                val link = try { torbox.resolve(spec.uri) } catch (e: java.io.IOException) { throw e } catch (e: Exception) { throw java.io.IOException(e.message, e) }
+                spec.withUri(Uri.parse(link))
             } else spec
         }
         val load = DefaultLoadControl.Builder()
@@ -126,16 +128,23 @@ class Media3AudioService : MediaSessionService() {
                 if (cmd.customAction == "torio.dsp") dsp.setEnabled(args.getBoolean("on", true))
                 if (cmd.customAction == "torio.isolate") dsp.setIsolate(args.getBoolean("on", false))
                 if (cmd.customAction == "torio.sleep") setSleep(args.getInt("min", 0))
-                if (cmd.customAction == "torio.silence") player.skipSilenceEnabled = args.getBoolean("on", false)
+                if (cmd.customAction == "torio.silence") { timber.log.Timber.tag("Player").i("silence cmd on=${args.getBoolean("on", false)} pos=${player.currentPosition}"); player.skipSilenceEnabled = args.getBoolean("on", false) }
                 return com.google.common.util.concurrent.Futures.immediateFuture(androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS))
             }
         }).build()
 
+        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onAudioUnderrun(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+                timber.log.Timber.tag("Sink").w("underrun buffer=${bufferSizeMs}ms sinceFeed=${elapsedSinceLastFeedMs}ms pos=${t.currentPlaybackPositionMs}")
+            }
+            override fun onAudioSinkError(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, e: Exception) { timber.log.Timber.tag("Sink").e(e, "sink error pos=${t.currentPlaybackPositionMs}") }
+            override fun onAudioCodecError(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, e: Exception) { timber.log.Timber.tag("Sink").e(e, "codec error") }
+        })
         player.addListener(object : Player.Listener {
             private var lastBook: String? = null
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val b = mediaItem?.mediaId?.substringBefore('#')
-                if (b != lastBook) { lastBook = b; com.fitzy.torio.audio.dsp.PureVoiceState.levelerReset = true }
+                if (b != lastBook) { if (lastBook != null) pausedAt = 0; lastBook = b; com.fitzy.torio.audio.dsp.PureVoiceState.levelerReset = true }
             }
             override fun onAudioSessionIdChanged(audioSessionId: Int) = dsp.attach(audioSessionId, c.settings.dspOn)
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -149,7 +158,13 @@ class Media3AudioService : MediaSessionService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) startSaver() else { saver?.cancel(); scope.launch { saveNow() } }
             }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) { timber.log.Timber.tag("Player").e(error, "player error ${error.errorCodeName}") }
+            override fun onPositionDiscontinuity(o: Player.PositionInfo, n: Player.PositionInfo, reason: Int) {
+                timber.log.Timber.tag("Player").i("discontinuity reason=$reason item ${o.mediaItemIndex}@${o.positionMs} -> ${n.mediaItemIndex}@${n.positionMs}")
+            }
+            override fun onSkipSilenceEnabledChanged(skipSilenceEnabled: Boolean) { timber.log.Timber.tag("Player").i("skipSilence=$skipSilenceEnabled pos=${player.currentPosition}") }
             override fun onPlaybackStateChanged(state: Int) {
+                timber.log.Timber.tag("Player").i("state=$state playWhenReady=${player.playWhenReady} pos=${player.currentPosition} buffered=${player.bufferedPosition}")
                 if (state == Player.STATE_READY) {
                     dsp.attach(player.audioSessionId, c.settings.dspOn)
                     val i = player.currentMediaItemIndex
@@ -171,15 +186,17 @@ class Media3AudioService : MediaSessionService() {
         val c = (application as TorioApp).container
         val item = player.currentMediaItem ?: return
         val bookId = item.mediaId.substringBefore('#')
-        val tracks = c.db.bookDao().tracks(bookId)
+        // Read the player before suspending: after the query it may already hold a different book.
         val idx = player.currentMediaItemIndex
         val pos = player.currentPosition.coerceAtLeast(0)
+        val curDur = player.duration.coerceAtLeast(0)
+        val tracks = c.db.bookDao().tracks(bookId)
         // Durations are learned as tracks load; guess unknown ones from the average so percent doesn't jump or hit 100 early.
         val known = tracks.filter { it.durationMs > 0 }.map { it.durationMs }
-        val avg = if (known.isNotEmpty()) known.average().toLong() else player.duration.coerceAtLeast(0)
+        val avg = if (known.isNotEmpty()) known.average().toLong() else curDur
         fun len(i: Int) = tracks.getOrNull(i)?.durationMs?.takeIf { it > 0 } ?: avg
         val before = (0 until idx).sumOf { len(it) }
-        val total = tracks.indices.sumOf { len(it) }.coerceAtLeast(player.duration.coerceAtLeast(0))
+        val total = tracks.indices.sumOf { len(it) }.coerceAtLeast(curDur)
         val abs = before + pos
         val pct = if (total > 0) ((abs * 100) / total).toInt().coerceIn(0, 100) else 0
         val done = finished || (idx == tracks.lastIndex && pct >= 99)

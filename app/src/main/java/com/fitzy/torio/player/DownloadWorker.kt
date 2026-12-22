@@ -92,7 +92,10 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             }
             dao.setDownloaded(bookId, true)
             Result.success()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
+            timber.log.Timber.tag("Download").e(e, "download failed, attempt $runAttemptCount")
             if (runAttemptCount < 3) Result.retry() else Result.failure()
         } finally {
             c.downloads.value = c.downloads.value - bookId
@@ -101,6 +104,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 
     companion object {
         private const val CHANNEL = "downloads"
+        fun cancel(ctx: Context, bookId: String) { WorkManager.getInstance(ctx).cancelUniqueWork("dl-$bookId") }
         fun enqueue(ctx: Context, bookId: String) {
             val req = OneTimeWorkRequestBuilder<DownloadWorker>()
                 .setInputData(workDataOf("bookId" to bookId))

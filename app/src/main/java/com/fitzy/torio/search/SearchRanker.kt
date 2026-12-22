@@ -9,6 +9,13 @@ data class RankedResult(val best: SourceResult, val score: Int, val alternates: 
 object SearchRanker {
     private val noise = Regex("""(?i)\b(unabridged|abridged|audiobook|chapterized|chaptered|m4b|mp3|flac|aac|\d+\s?kbps|full|length)\b""")
 
+    /** Drops titles that share no word with the query. A query with no usable words keeps everything. */
+    fun relevant(results: List<SourceResult>, query: String): List<SourceResult> {
+        val q = tokens(query)
+        if (q.isEmpty()) return results
+        return results.filter { r -> val t = norm(r.title).replace(" ", ""); q.any { it in t } }
+    }
+
     fun score(r: SourceResult, query: String): Int {
         val cache = if (r.cached) 35 else 0
         // Single-file M4B is the proxy for "one file with chapters": SourceResult has no file count. [PLAUSIBLE]
@@ -34,5 +41,5 @@ object SearchRanker {
     }
 
     private fun tokens(s: String) = norm(s).split(' ').filter { it.length > 1 }.toSet()
-    private fun norm(s: String) = s.replace(Regex("""[\[(].*?[\])]"""), " ").replace(noise, " ").lowercase().replace(Regex("""[^a-z0-9 ]"""), " ").replace(Regex("""\s+"""), " ").trim()
+    private fun norm(s: String) = s.replace(Regex("""[\[(].*?[\])]"""), " ").replace(noise, " ").lowercase().replace(Regex("""['\u2019]"""), "").replace(Regex("""[^\p{L}\p{Nd} ]"""), " ").replace(Regex("""\s+"""), " ").trim()
 }

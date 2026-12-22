@@ -39,7 +39,7 @@ class SincResampler(private val inRate: Int, private val outRate: Int, private v
         if (inRate == outRate) return input.copyOfRange(inOff, inOff + frames * channels)
         hist = hist + input.copyOfRange(inOff, inOff + frames * channels)
         val have = base + hist.size / channels
-        val out = ArrayList<Float>((frames * outRate / inRate + 2) * channels)
+        var out = FloatArray((((have - pos) / step).toInt().coerceAtLeast(0) + 2) * channels); var n = 0
         while (pos.toLong() + HALF < have) {
             val i0 = pos.toLong(); val ph = (pos - i0) * PHASES; val p0 = ph.toInt(); val t = ph - p0
             val w0 = table[p0]; val w1 = table[min(p0 + 1, PHASES)]
@@ -50,14 +50,15 @@ class SincResampler(private val inRate: Int, private val outRate: Int, private v
                     if (idx < 0) continue                      // before the stream start: silence
                     acc += hist[(idx * channels).toInt() + c] * (w0[j] + (w1[j] - w0[j]) * t)
                 }
-                out.add(acc.toFloat())
+                if (n == out.size) out = out.copyOf(n * 2 + channels)
+                out[n++] = acc.toFloat()
             }
             pos += step
         }
         val keepFrom = max(base, pos.toLong() - HALF + 1)      // drop samples no future output can need
         val drop = ((keepFrom - base) * channels).toInt()
         if (drop > 0) { hist = hist.copyOfRange(drop, hist.size); base = keepFrom }
-        return out.toFloatArray()
+        return if (n == out.size) out else out.copyOf(n)
     }
 
     /** Pads with silence so the last real samples come out. */

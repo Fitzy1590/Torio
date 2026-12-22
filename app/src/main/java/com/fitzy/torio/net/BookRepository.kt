@@ -14,29 +14,35 @@ class BookRepository(private val c: AppContainer) {
         com.fitzy.torio.torrent.TorrentUri.parseMagnet(q)?.let { m ->
             return listOf(SourceResult("mag:${m.hash}", Provider.MAGNET, m.name, 0, SourceParser.parseCodec(m.name), 0, 0, false, m.hash, magnet = m.uri)) to emptyList()
         }
-        if (c.settings.torboxKey.isBlank()) return emptyList<SourceResult>() to listOf("Add your TorBox key in Settings")
-        val (cloud, errors) = torbox.searchCloud(q).let { it.first to it.second.toMutableList() }
-        val queries = listOfNotNull(q, "$q Unabridged", q.takeIf { Regex("""[0-9]{9,13}X?|B[0-9A-Z]{9}""").matches(it.trim()) }?.trim()).distinct()
+        // Without a key only the direct sources (Full Length Audiobooks, Internet Archive) can play anything.
+        val keyed = c.settings.torboxKey.isNotBlank()
+        val (cloud, errors) = if (keyed) torbox.searchCloud(q).let { it.first to it.second.toMutableList() }
+            else emptyList<SourceResult>() to mutableListOf("Add your TorBox key in Settings for torrent results")
+        val queries = if (!keyed) emptyList() else listOfNotNull(q, "$q Unabridged", q.takeIf { Regex("""[0-9]{9,13}X?|B[0-9A-Z]{9}""").matches(it.trim()) }?.trim()).distinct()
         val pairs = queries.map { qq -> java.util.concurrent.Callable { index.search(qq) } }.let { java.util.concurrent.Executors.newFixedThreadPool(3).run { try { invokeAll(it).map { f -> f.get() } } finally { shutdown() } } }
         val indexFound = pairs.flatMap { it.first }
         errors += pairs.flatMap { it.second }.distinct()
-        val abb = runCatching { com.fitzy.torio.search.AudiobookBayScraper(c.http) { c.settings.abbUrl }.search(q) }.getOrElse { errors += "AudiobookBay: ${it.message}"; emptyList() }
+        val abb = if (!keyed) emptyList() else runCatching { com.fitzy.torio.search.AudiobookBayScraper(c.http) { c.settings.abbUrl }.search(q) }.getOrElse { errors += "AudiobookBay: ${it.message}"; emptyList() }
         val found = indexFound + abb
-        val cached = runCatching { torbox.cachedHashes(found.mapNotNull { it.hash }.distinct()) }
+        val cached = if (!keyed) emptySet() else runCatching { torbox.cachedHashes(found.mapNotNull { it.hash }.distinct()) }
             .getOrElse { errors += "TorBox cache check: ${it.message}"; emptySet() }
         val fla = runCatching { com.fitzy.torio.search.FullLengthAudiobooksScraper(c.http).search(q) }.getOrElse { errors += "Full Length Audiobooks: ${it.message}"; emptyList() }
         val ia = runCatching { com.fitzy.torio.search.InternetArchiveClient(c.http).search(q) }.getOrElse { errors += "Internet Archive: ${it.message}"; emptyList() }
         val mine = cloud.mapNotNull { it.hash }.toSet()
         val fresh = found.filter { it.hash !in mine }.map { if (it.hash in cached) it.copy(cached = true) else it }
-        val all = (cloud + fresh + fla + ia).filter { it.sizeBytes == 0L || it.sizeBytes > 5L shl 20 }
+        val all = (cloud + com.fitzy.torio.search.SearchRanker.relevant(fresh + fla, q) + ia).filter { it.sizeBytes == 0L || it.sizeBytes > 5L shl 20 }
         return com.fitzy.torio.search.SearchRanker.rank(all, q).flatMap { listOf(it.best) + it.alternates } to errors
     }
 
     /** Creates the book + track rows and returns its id. */
     suspend fun saveSource(s: SourceResult): String {
         val dao = c.db.bookDao()
-        val id = s.hash ?: s.id
+        val id = s.hash?.takeIf { it.isNotBlank() } ?: s.id
         var size = s.sizeBytes
+        val old = dao.book(id)
+        val oldTracks = if (old != null) dao.tracks(id) else emptyList()
+        // Downloaded (fully or partly): keep the rows as they are, or the local files would be forgotten.
+        if (oldTracks.any { it.localPath != null }) return id
         val tracks: List<TrackEntity> = when {
             s.magnet != null -> {
                 val m = com.fitzy.torio.torrent.TorrentUri.parseMagnet(s.magnet) ?: error("Not a valid magnet link")
@@ -57,8 +63,8 @@ class BookRepository(private val c: AppContainer) {
         if (tracks.isEmpty()) error("No audio files found in this source")
         val title = cleanTitle(s.title)
         val (author, cover) = lookupCover(title)
-        dao.upsertBook(BookEntity(id, title, author, cover, s.codec, s.bitrateKbps, size))
-        dao.upsertTracks(tracks)
+        dao.upsertBook(BookEntity(id, title, author.ifBlank { old?.author.orEmpty() }, cover ?: old?.coverUrl, s.codec, s.bitrateKbps, size, addedAt = old?.addedAt ?: System.currentTimeMillis()))
+        dao.upsertTracks(tracks.map { t -> t.copy(durationMs = oldTracks.getOrNull(t.idx)?.durationMs ?: 0) })
         return id
     }
 

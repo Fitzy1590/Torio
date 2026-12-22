@@ -39,6 +39,8 @@ data class PlayerUi(
     val bookDurationMs: Long = 0,
     val undoVisible: Boolean = false,
     val sleepLeftMs: Long = 0,
+    /** Why playback stopped, if it failed. */
+    val error: String? = null,
 )
 
 /** UI-side handle to the service's player. All UI state flows from here. */
@@ -76,7 +78,12 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
 
     private fun refresh() {
         val mc = controller ?: return
+        // Durations are only known once a track loads; fill them in so the whole-book timeline is right on first play.
+        val i = mc.currentMediaItemIndex
+        if (mc.duration > 0 && mc.currentMediaItem?.mediaId?.substringBefore('#') == bookId && trackDurs.getOrNull(i) == 0L)
+            trackDurs = trackDurs.toMutableList().also { it[i] = mc.duration }
         _ui.value = _ui.value.copy(
+            error = mc.playerError?.let { "Playback failed (${it.errorCodeName}). Tap play to retry." },
             bookId = bookId, title = meta.first, author = meta.second, coverUrl = meta.third,
             isPlaying = mc.isPlaying, trackIndex = mc.currentMediaItemIndex, trackTitles = titles,
             positionMs = mc.currentPosition.coerceAtLeast(0), durationMs = mc.duration.coerceAtLeast(0),
@@ -101,6 +108,7 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
         val saved = c.sync.progressFor(id)
         val idx = startTrack ?: saved?.trackIndex?.takeIf { !saved.finished } ?: 0
         val pos = startMs ?: saved?.positionMs?.takeIf { !saved.finished } ?: 0
+        if (id != bookId) { while (undo.undo() != null) {}; _ui.value = _ui.value.copy(undoVisible = false) }   // jumps belong to one book
         bookId = id; meta = Triple(book.title, book.author, book.coverUrl); titles = tracks.map { it.title }
         trackDurs = tracks.map { it.durationMs }
         chapters = withContext(Dispatchers.IO) { loadChapters(tracks.map { it.localPath }, trackDurs) }
@@ -151,7 +159,13 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
         open(p.bookId, play = true)
     }
 
-    fun toggle() = withController { if (it.isPlaying) it.pause() else it.play() }
+    fun toggle() = withController {
+        if (it.isPlaying) it.pause() else {
+            if (it.playbackState == Player.STATE_IDLE) it.prepare()          // after an error play() alone does nothing
+            if (it.playbackState == Player.STATE_ENDED) it.seekTo(0, 0)
+            it.play()
+        }
+    }
     private fun key(idx: Int, ms: Long) = (idx.toLong() shl 40) or ms
     /** User-driven seek: remembers where we were so Undo Jump can return. */
     private fun jump(mc: MediaController, idx: Int, ms: Long) {
@@ -173,7 +187,17 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
         while (i < trackDurs.lastIndex && trackDurs[i] > 0 && rem >= trackDurs[i]) { rem -= trackDurs[i]; i++ }
         jump(mc, i, rem)
     }
-    fun skip(deltaMs: Long) = withController { it.seekTo((it.currentPosition + deltaMs).coerceAtLeast(0)) }
+    fun skip(deltaMs: Long) = withController { mc ->
+        val to = mc.currentPosition + deltaMs
+        val prev = mc.currentMediaItemIndex - 1
+        val prevDur = trackDurs.getOrNull(prev) ?: 0L
+        val dur = mc.duration
+        when {
+            to < 0 && prevDur > 0 -> mc.seekTo(prev, (prevDur + to).coerceAtLeast(0))   // back into the previous file
+            dur > 0 && to >= dur && mc.hasNextMediaItem() -> mc.seekTo(mc.currentMediaItemIndex + 1, to - dur)
+            else -> mc.seekTo(to.coerceAtLeast(0))
+        }
+    }
     fun selectTrack(i: Int) = withController { jump(it, i, 0) }
     fun setSpeed(s: Float) {
         val v = (Math.round(s * 10) / 10f).coerceIn(0.5f, 3.5f)

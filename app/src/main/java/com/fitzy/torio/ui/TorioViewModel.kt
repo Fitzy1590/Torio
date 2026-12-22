@@ -40,6 +40,8 @@ class TorioViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = BookRepository(c)
     val player = PlayerConnection(app, c)
     /** Search groups the user collapsed, kept for the whole app session. */
+    /** Search box text; survives tab switches and rotation. */
+    val query = androidx.compose.runtime.mutableStateOf("")
     val collapsedGroups = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
     /** Pure Voice needs the studio chain in the pipeline (read at service start). */
     val studioAvailable get() = c.settings.studioDsp
@@ -101,16 +103,21 @@ class TorioViewModel(app: Application) : AndroidViewModel(app) {
         // Books saved before cover lookup worked: try again in the background.
         viewModelScope.launch(Dispatchers.IO) {
             c.db.bookDao().books().first().filter { it.coverUrl == null }.forEach { b ->
-                repo.backfillCover(b)?.let { player.updateCover(b.id, it) }
+                runCatching { repo.backfillCover(b) }.getOrNull()?.let { player.updateCover(b.id, it) }
             }
         }
     }
 
+    private var searchJob: kotlinx.coroutines.Job? = null
+
     fun runSearch(q: String) {
         if (q.isBlank()) return
         _search.value = SearchState(loading = true)
-        viewModelScope.launch {
-            val (r, errs) = withContext(Dispatchers.IO) { repo.search(q) }
+        searchJob?.cancel()   // a slow earlier search must not overwrite this one
+        searchJob = viewModelScope.launch {
+            val (r, errs) = try { withContext(Dispatchers.IO) { repo.search(q) } }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { emptyList<SourceResult>() to listOf("Search failed: ${e.message}") }
             _search.value = SearchState(results = r, messages = errs.ifEmpty { if (r.isEmpty()) listOf("No results") else emptyList() })
         }
     }
@@ -165,6 +172,7 @@ class TorioViewModel(app: Application) : AndroidViewModel(app) {
     fun download(b: BookEntity) = DownloadWorker.enqueue(getApplication(), b.id)
 
     fun delete(b: BookEntity) = viewModelScope.launch(Dispatchers.IO) {
+        DownloadWorker.cancel(getApplication(), b.id)
         c.db.bookDao().tracks(b.id).also { ts -> if (ts.any { it.remoteUrl.startsWith("torrent://") }) c.torrent.forget(b.id) }.forEach { it.localPath?.let { p -> File(p).delete() } }
         c.db.bookDao().deleteTracks(b.id); c.db.bookDao().deleteBook(b.id); c.db.progressDao().delete(b.id)
     }

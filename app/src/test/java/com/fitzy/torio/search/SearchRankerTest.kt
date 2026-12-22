@@ -31,6 +31,17 @@ class SearchRankerTest {
         assertTrue(out[0].score >= out[1].score)
         assertTrue(out.first { it.best.hash == "a" }.best.cached)
     }
+    @Test fun apostrophesDoNotSplitWords() {
+        val q = "Assassin's Apprentice"
+        assertEquals(SearchRanker.score(r("Assassin's Apprentice"), q), SearchRanker.score(r("Assassins Apprentice"), q))
+    }
+    @Test fun floorDropsUnrelatedTitlesOnly() {
+        val out = SearchRanker.relevant(listOf(r("Robin Hobb - Assassins Apprentice"), r("Cooking Basics"), r("Dungeon.Crawler.Carl")), "Assassin's Apprentice")
+        assertEquals(listOf("Robin Hobb - Assassins Apprentice"), out.map { it.title })
+    }
+    @Test fun nonLatinTitlesKeepTheirWords() {
+        assertEquals(1, SearchRanker.relevant(listOf(r("Война и мир")), "война мир").size)
+    }
     @Test fun duplicateReleasesGroupByNormalizedTitle() {
         val out = SearchRanker.rank(listOf(r("Dune (Unabridged) 64kbps", hash = "a"), r("Dune [MP3]", hash = "b"), r("Other Book", hash = "c")), "Dune")
         assertEquals(2, out.size)
