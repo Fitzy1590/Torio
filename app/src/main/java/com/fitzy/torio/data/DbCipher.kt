@@ -26,7 +26,7 @@ object DbCipher {
     }
 
     fun open(ctx: Context): TorioDatabase {
-        val plain = { Room.databaseBuilder(ctx, TorioDatabase::class.java, NAME).build() }
+        val plain = { Room.databaseBuilder(ctx, TorioDatabase::class.java, fallbackName(ctx.getDatabasePath(NAME))).build() }
         return try {
             System.loadLibrary("sqlcipher")
             val key = passphrase(ctx)
@@ -39,6 +39,9 @@ object DbCipher {
             plain()
         }
     }
+
+    /** Never open an encrypted file without its key: Android's corruption handler would delete it. */
+    fun fallbackName(f: File): String = if (f.length() > 0 && !runCatching { isPlain(f) }.getOrDefault(false)) "torio-fallback.db" else NAME
 
     /** A plain SQLite file starts with this 16-byte header; an encrypted one looks random. */
     fun isPlain(f: File): Boolean = f.inputStream().use { s -> ByteArray(16).also { s.read(it) } }.contentEquals("SQLite format 3\u0000".toByteArray(Charsets.ISO_8859_1))

@@ -38,6 +38,8 @@ import com.fitzy.torio.net.SourceResult
 import com.fitzy.torio.net.formatSize
 import com.fitzy.torio.search.ResultGroup
 import com.fitzy.torio.search.groupResults
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 private enum class Tab(val label: String) { Search("Search"), Library("Library"), Player("Player"), Settings("Settings") }
 
@@ -52,8 +54,7 @@ fun TorioRoot(vm: TorioViewModel) {
         LaunchedEffect(upd) {
             (upd as? UpdateState.Ready)?.let { vm.installLaunched(it.info, com.fitzy.torio.net.Updater.install(ctx, it.file)) }
         }
-        val p by vm.player.ui.collectAsStateWithLifecycle()
-        LaunchedEffect(p.bookId) { if (p.bookId != null && tab == Tab.Search && p.isPlaying) { /* stay */ } }
+        val p by rememberPlayerSummary(vm)
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (theme == TorioTheme.Glass && p.coverUrl != null) AsyncImage(p.coverUrl, null, contentScale = ContentScale.Crop,
             colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0x99000000), androidx.compose.ui.graphics.BlendMode.Darken),
@@ -87,6 +88,12 @@ fun TorioRoot(vm: TorioViewModel) {
     }
 }
 
+/** Player state without the ticking clock fields, so the screen chrome doesn't recompose twice a second. */
+@Composable
+private fun rememberPlayerSummary(vm: TorioViewModel) = remember(vm) {
+    vm.player.ui.map { it.copy(positionMs = 0, bookPositionMs = 0, sleepLeftMs = 0) }.distinctUntilChanged()
+}.collectAsStateWithLifecycle(vm.player.ui.value)
+
 @Composable
 private fun MiniPlayer(p: com.fitzy.torio.player.PlayerUi, vm: TorioViewModel, open: () -> Unit) {
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
@@ -114,8 +121,9 @@ private fun SearchScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
             trailingIcon = { IconButton({ vm.runSearch(q) }) { Icon(Icons.Default.Search, "Search") } })
         if (s.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         s.messages.forEach { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
+        val groups = remember(s.results) { groupResults(s.results) }
         LazyColumn(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            groupResults(s.results).forEach { (g, rows) ->
+            groups.forEach { (g, rows) ->
                 val open = vm.collapsedGroups[g.name] != true
                 item(key = "group-${g.name}") { GroupHeader(g, rows.size, open) { vm.collapsedGroups[g.name] = open } }   // no animation: instant snap
                 if (open) items(rows, key = { it.id }) { r -> SourceCard(r, busy = s.busyId == r.id,
@@ -167,7 +175,14 @@ private fun SourceCard(r: SourceResult, busy: Boolean, onStream: () -> Unit, onD
 private fun LibraryScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
     val books by vm.books.collectAsStateWithLifecycle()
     val prog by vm.progress.collectAsStateWithLifecycle()
-    val cur by vm.player.ui.collectAsStateWithLifecycle()
+    val cur by rememberPlayerSummary(vm)
+    var deleting by remember { mutableStateOf<BookEntity?>(null) }
+    deleting?.let { b ->
+        AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete book?") },
+            text = { Text("\"${b.title}\", its downloaded files and your place in it will be removed.") },
+            confirmButton = { TextButton({ vm.delete(b); deleting = null }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } })
+    }
     val dl by vm.downloads.collectAsStateWithLifecycle()
     var section by remember { mutableIntStateOf(0) }
     val names = listOf("All books", "In progress", "Downloaded", "Finished")
@@ -210,14 +225,15 @@ private fun LibraryScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
                             Text(if (p.finished) "100% listened" else "${p.percent}% listened", style = MaterialTheme.typography.labelSmall)
                             LinearProgressIndicator(progress = { (if (p.finished) 100 else p.percent) / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
                         } else Unit
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {   // wraps on narrow phones
                             FilledTonalButton({ vm.play(b); goPlayer() }) {
                                 Icon(if (cur.bookId == b.id && cur.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null)
                                 Text(if (cur.bookId == b.id) (if (cur.isPlaying) "Playing" else "Resume") else if (p?.percent ?: 0 > 0) "Resume ${p?.percent}%" else "Play")
                             }
                             if (!b.downloaded) IconButton({ vm.download(b) }) { Icon(Icons.Default.Download, "Download") }
                             IconButton({ vm.markFinished(b, p?.finished != true) }) { Icon(Icons.Default.CheckCircle, "Toggle finished") }
-                            IconButton({ vm.delete(b) }) { Icon(Icons.Default.Delete, "Delete") }
+                            IconButton({ deleting = b }) { Icon(Icons.Default.Delete, "Delete") }
                         }
                     }
                   }

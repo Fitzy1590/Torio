@@ -32,6 +32,9 @@ Search diagnostics (AC-S0) built: turn on diagnostic logging, search, export; `l
 
 Open: the app signing key and its password are committed in this public repo, so anyone can sign an APK that installs over Torio (changing the key forces a reinstall). Magnet metadata fetch holds the torrent engine lock for up to 60 s. Studio chain keeps state across seeks (no `onFlush`). Skip-silence loop still undiagnosed (event logging added). PR #2 looks superseded.
 
+## Second audit (2026-12-24)
+Fixed (not device-tested): deleting the playing book left it playing and re-saved its progress; delete had no confirmation; cancelled downloads kept writing; a lost database key could get the encrypted library deleted; quick successive opens could mix two books; one rejected Audiobookshelf push blocked the queue; malformed M4B atom sizes; player controller never released; library card buttons squeezed on narrow phones; screen chrome recomposed twice a second. Search code untouched (other work in progress).
+
 ## In progress
 - Nothing in code. This docs PR sets the spec and backlog for the search and UI/UX improvement work.
 
