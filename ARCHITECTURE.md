@@ -19,3 +19,10 @@
 - Memory: engine allocates per block (small tensors) and holds about 40 KB of spec ring + 256-float GRU states x5; no allocation on the Kotlin side beyond growable scratch arrays.
 - `search/` providers share `interface SearchProvider { suspend fun search(q: Query): List<SourceResult> }`: `TorboxSearchProvider` (3 queries + checkcache), `FullLengthAudiobooksScraper` (Jsoup). `SearchRanker` merges, dedupes by hash, scores 0-100.
 - Sync stays behind `SyncRepository`; a WebSocket transport would be a second `AudiobookshelfSyncManager` transport with REST fallback.
+
+## Module map and state (2026-12-24)
+- `TorioApp.container` (manual DI): Room DB (SQLCipher via `data/DbCipher`), `Settings` (SharedPreferences), one OkHttp client, `SyncRepository`, torrent engine, download percentages.
+- UI state: `ui/TorioViewModel` flows (search, books, progress, update). Player state: `player/PlayerConnection.ui` only.
+- Player: `Media3AudioService` owns the one ExoPlayer and writes progress every 3 s. The UI talks to it through a `MediaController` plus `torio.*` session commands (dsp, isolate, silence, sleep).
+- Network contracts: TorBox `api.torbox.app/v1/api` (`net/Net.kt`), apibay + Knaben indexes, scrapers in `search/`, GitHub releases (`net/Updater`, tag `build-N`).
+- Track addresses: `torbox://id/fileId[?u=1]`, `torrent://hash/file?m=magnet`, or a plain URL; `localPath` wins when set.

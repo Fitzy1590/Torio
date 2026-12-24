@@ -54,6 +54,7 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
     private var titles = emptyList<String>()
     private var bookId: String? = null
     private var chapters = emptyList<Chapter>()
+    private var openSeq = 0
     private var streamChapterJob: kotlinx.coroutines.Job? = null
     private var trackDurs = emptyList<Long>()
     private val undo = UndoJumpController()
@@ -63,7 +64,9 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
         val token = SessionToken(ctx, ComponentName(ctx, Media3AudioService::class.java))
         val f = MediaController.Builder(ctx, token).buildAsync()
         f.addListener({
-            val mc = f.get(); controller = mc
+            val mc = runCatching { f.get() }.getOrNull() ?: return@addListener
+            if (!scope.isActive) { mc.release(); return@addListener }
+            controller = mc
             mc.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = refresh()
             })
@@ -101,6 +104,7 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
 
     /** Loads a saved book at its saved position. [play] false = ready but paused. */
     suspend fun open(id: String, play: Boolean, startTrack: Int? = null, startMs: Long? = null) {
+        val seq = ++openSeq   // a later open() wins; this one must not load its items over it
         val dao = c.db.bookDao()
         val book = dao.book(id) ?: return
         val tracks = dao.tracks(id)
@@ -108,10 +112,14 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
         val saved = c.sync.progressFor(id)
         val idx = startTrack ?: saved?.trackIndex?.takeIf { !saved.finished } ?: 0
         val pos = startMs ?: saved?.positionMs?.takeIf { !saved.finished } ?: 0
+        if (seq != openSeq) return
         if (id != bookId) { while (undo.undo() != null) {}; _ui.value = _ui.value.copy(undoVisible = false) }   // jumps belong to one book
         bookId = id; meta = Triple(book.title, book.author, book.coverUrl); titles = tracks.map { it.title }
         trackDurs = tracks.map { it.durationMs }
-        chapters = withContext(Dispatchers.IO) { loadChapters(tracks.map { it.localPath }, trackDurs) }
+        chapters = emptyList()
+        val loaded = withContext(Dispatchers.IO) { loadChapters(tracks.map { it.localPath }, tracks.map { it.durationMs }) }
+        if (seq != openSeq) return
+        chapters = loaded
         streamChapterJob?.cancel()
         val tr = tracks.singleOrNull()?.takeIf { chapters.isEmpty() && (it.localPath == null || !File(it.localPath!!).exists()) }?.let { TorrentUri.parseTrack(it.remoteUrl) }
         if (tr != null) streamChapterJob = scope.launch(Dispatchers.IO) {   // magnet-streamed M4B: chapters from the partial file, before the download ends
@@ -135,6 +143,21 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
             mc.prepare(); mc.playWhenReady = play
         }
         c.settings.lastBookId = id
+    }
+
+    /** Unloads the current book (it was deleted), so the progress saver cannot write it back. */
+    fun close() {
+        openSeq++
+        streamChapterJob?.cancel()
+        bookId = null; meta = Triple("", "", null); titles = emptyList(); chapters = emptyList(); trackDurs = emptyList()
+        while (undo.undo() != null) {}
+        _ui.value = _ui.value.copy(bookId = null, undoVisible = false)
+        withController { it.stop(); it.clearMediaItems() }
+    }
+
+    fun release() {
+        scope.cancel()
+        controller?.release(); controller = null
     }
 
     /** Embedded M4B chapters (one local file) or a CUE sheet next to local MP3s. Never throws; empty if none. */

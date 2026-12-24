@@ -8,7 +8,6 @@ import com.fitzy.torio.data.BookEntity
 import com.fitzy.torio.data.ProgressEntity
 import com.fitzy.torio.net.BookRepository
 import com.fitzy.torio.net.Provider
-import com.fitzy.torio.net.SourceParser
 import com.fitzy.torio.net.SourceResult
 import com.fitzy.torio.player.DownloadWorker
 import com.fitzy.torio.player.PlayerConnection
@@ -157,21 +156,6 @@ class TorioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Magnet tapped in the Browse tab: save it as a book (adds it to TorBox) so it shows up in Library. */
-    fun addMagnet(magnet: String, onDone: (String) -> Unit) {
-        val hash = Regex("btih:([0-9a-zA-Z]{32,40})").find(magnet)?.groupValues?.get(1)?.lowercase()
-        if (hash == null) { onDone("Not a valid magnet link"); return }
-        val name = Regex("[?&]dn=([^&]+)").find(magnet)?.groupValues?.get(1)
-            ?.let { java.net.URLDecoder.decode(it, "UTF-8") } ?: hash
-        viewModelScope.launch {
-            val msg = try {
-                withContext(Dispatchers.IO) { repo.saveSource(SourceResult("mag:$hash", Provider.TORBOX_SEARCH, name, 0, SourceParser.parseCodec(name), 0, 0, false, hash)) }
-                "Added to TorBox. Find it in Library."
-            } catch (e: Exception) { e.message ?: "Failed" }
-            onDone(msg)
-        }
-    }
-
     /** Opens the book unless it is already loaded in the player (then just resume without reloading). */
     fun play(b: BookEntity) = viewModelScope.launch {
         if (player.ui.value.bookId == b.id) { if (!player.ui.value.isPlaying) player.toggle() } else player.open(b.id, play = true)
@@ -179,8 +163,12 @@ class TorioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun download(b: BookEntity) = DownloadWorker.enqueue(getApplication(), b.id)
 
+    override fun onCleared() = player.release()
+
     fun delete(b: BookEntity) = viewModelScope.launch(Dispatchers.IO) {
         DownloadWorker.cancel(getApplication(), b.id)
+        withContext(Dispatchers.Main) { if (player.ui.value.bookId == b.id) player.close() }
+        File(getApplication<Application>().filesDir, "books/${b.id.hashCode()}").deleteRecursively()   // includes partial downloads
         c.db.bookDao().tracks(b.id).also { ts -> if (ts.any { it.remoteUrl.startsWith("torrent://") }) c.torrent.forget(b.id) }.forEach { it.localPath?.let { p -> File(p).delete() } }
         c.db.bookDao().deleteTracks(b.id); c.db.bookDao().deleteBook(b.id); c.db.progressDao().delete(b.id)
     }

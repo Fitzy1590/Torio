@@ -274,3 +274,10 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 
 ## Phase 7 status
 - All four styles built as user-selectable themes in Settings (colour, shape, title font only). User chose "build all 4" instead of voting one.
+
+## Robustness criteria (2026-12-24 audit)
+- AC-R1: deleting a book unloads it from the player, stops its download and asks for confirmation first.
+- AC-R2: if the database key is unavailable, the encrypted file is left untouched.
+- AC-R3: a malformed audio file never crashes chapter parsing.
+- AC-R4: a failed Audiobookshelf push does not block other books and is replayed later.
+- AC-R5: when two books are opened in quick succession, the later one plays.

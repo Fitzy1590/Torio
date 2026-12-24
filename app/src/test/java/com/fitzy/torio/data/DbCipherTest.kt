@@ -16,4 +16,15 @@ class DbCipherTest {
         val f = tmp(); f.writeText("enc"); val old = File(f.path + ".old"); old.writeText("plain")
         DbCipher.recover(f); assertEquals("enc", f.readText()); assertFalse(old.exists())
     }
+
+    @Test fun fallbackNeverReusesAnEncryptedFile() {
+        val f = java.io.File.createTempFile("torio", ".db")
+        try {
+            assertEquals("torio.db", DbCipher.fallbackName(f))   // empty
+            f.writeBytes(ByteArray(64) { 7 })
+            assertEquals("torio-fallback.db", DbCipher.fallbackName(f))
+            f.writeBytes("SQLite format 3\u0000 rest".toByteArray())
+            assertEquals("torio.db", DbCipher.fallbackName(f))
+        } finally { f.delete() }
+    }
 }

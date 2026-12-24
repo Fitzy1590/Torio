@@ -73,6 +73,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                     r.body!!.byteStream().use { i -> out.outputStream().use { o ->
                         val buf = ByteArray(64 * 1024)
                         while (true) {
+                            if (isStopped) throw kotlinx.coroutines.CancellationException("download cancelled")
                             val k = i.read(buf); if (k < 0) break
                             o.write(buf, 0, k); done += k
                             if (total > 0) {

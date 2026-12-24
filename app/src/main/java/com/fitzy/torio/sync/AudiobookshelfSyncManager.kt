@@ -93,13 +93,17 @@ class AudiobookshelfSyncManager(
     private suspend fun flush() {
         if (!client.configured()) return
         if (dirty.isEmpty()) local.pendingChanges(settings.absLastSync).forEach { dirty.putIfAbsent(it.bookId, it) }
+        var synced = settings.absLastSync
+        var failed = false
         for ((id, p) in dirty.entries.toList()) {
             if (p.deviceId == "abs") { dirty.remove(id, p); continue }
             val item = if (p.totalDurationMs > 0) itemFor(id) else null
             if (item == null) { dirty.remove(id, p); continue }
-            withContext(Dispatchers.IO) { client.push(item, p.totalPositionMs / 1000.0, p.totalDurationMs / 1000.0, p.finished) }
-            dirty.remove(id, p)
-            if (p.updatedAt > settings.absLastSync) settings.absLastSync = p.updatedAt
+            // One rejected book must not block the rest of the queue.
+            runCatching { withContext(Dispatchers.IO) { client.push(item, p.totalPositionMs / 1000.0, p.totalDurationMs / 1000.0, p.finished) } }
+                .onSuccess { dirty.remove(id, p); synced = maxOf(synced, p.updatedAt) }
+                .onFailure { if (it is CancellationException) throw it; failed = true }
         }
+        if (!failed) settings.absLastSync = synced   // after a restart, failed pushes are replayed
     }
 }

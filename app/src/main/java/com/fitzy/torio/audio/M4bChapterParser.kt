@@ -170,7 +170,7 @@ object M4bChapterParser {
         while (p + 8 <= to) {
             var size = u32(b, p); var hdr = 8
             if (size == 1L) { size = u64(b, p + 8); hdr = 16 } else if (size == 0L) size = (to - p).toLong()
-            if (size < hdr || p + size > to) break
+            if (size < hdr || size > to - p) break   // not p + size: a huge 64-bit size overflows
             out += Atom(String(b, p + 4, 4, Charsets.ISO_8859_1), p + hdr, (p + size).toInt()); p += size.toInt()
         }
         return out
