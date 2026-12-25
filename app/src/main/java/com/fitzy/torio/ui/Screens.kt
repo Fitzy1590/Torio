@@ -75,7 +75,7 @@ fun TorioRoot(vm: TorioViewModel) {
                 }
             },
         ) { pad ->
-            Box(Modifier.padding(pad).fillMaxSize()) {
+            Box(Modifier.padding(pad).consumeWindowInsets(pad).imePadding().fillMaxSize()) {   // keyboard never covers the focused field
                 when (tab) {
                     Tab.Search -> SearchScreen(vm) { tab = Tab.Player }
                     Tab.Library -> LibraryScreen(vm) { tab = Tab.Player }
@@ -184,7 +184,7 @@ private fun LibraryScreen(vm: TorioViewModel, goPlayer: () -> Unit) {
             dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } })
     }
     val dl by vm.downloads.collectAsStateWithLifecycle()
-    var section by remember { mutableIntStateOf(0) }
+    var section by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     val names = listOf("All books", "In progress", "Downloaded", "Finished")
     val shown = books.filter { b ->
         val p = prog[b.id]
@@ -253,7 +253,7 @@ private fun PlayerScreen(vm: TorioViewModel) {
     val p by vm.player.ui.collectAsStateWithLifecycle()
     var drawer by remember { mutableStateOf(false) }
     var drag by remember { mutableStateOf<Float?>(null) }
-    var whole by remember { mutableStateOf(false) }
+    var whole by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var sleepMenu by remember { mutableStateOf(false) }
     if (p.bookId == null) { Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Pick a book from Search or Library") }; return }
     val ci = com.fitzy.torio.audio.M4bChapterParser.indexAt(p.chapters, p.bookPositionMs)
@@ -296,7 +296,7 @@ private fun PlayerScreen(vm: TorioViewModel) {
             }
             IconButton({ vm.player.skip(30_000) }) { Icon(Icons.Default.Forward30, "Forward 30 seconds", Modifier.size(36.dp)) }
         }
-        Text("Speed ${"%.1f".format(p.speed)}x", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelLarge)
+        Text("Speed ${"%.2f".format(p.speed).trimEnd('0').trimEnd('.')}x", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelLarge)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(listOf(0.8f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)) { s ->
                 FilterChip(Math.abs(p.speed - s) < 0.05f, { vm.player.setSpeed(s) }, { Text("${s}x") }, modifier = Modifier.heightIn(min = 44.dp), shape = chipShape())

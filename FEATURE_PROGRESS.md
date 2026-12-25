@@ -35,6 +35,10 @@ Open: the app signing key and its password are committed in this public repo, so
 ## Second audit (2026-12-24)
 Fixed (not device-tested): deleting the playing book left it playing and re-saved its progress; delete had no confirmation; cancelled downloads kept writing; a lost database key could get the encrypted library deleted; quick successive opens could mix two books; one rejected Audiobookshelf push blocked the queue; malformed M4B atom sizes; player controller never released; library card buttons squeezed on narrow phones; screen chrome recomposed twice a second. Search code untouched (other work in progress).
 
+## Skills review (2026-12-25)
+Vendored skills in `.claude/skills` and reviewed app code (not search). Fixed, not device-tested: 1.25x played as 1.3x; light system bar icons missing in phone light mode; keyboard could cover Settings fields; other apps could send Torio's private player commands; parallel downloads could lose progress updates; downloads blocked the Default dispatcher; Library tab and Whole book switch reset on rotation.
+Open: database opens (and may migrate) on the main thread at startup; Player screen recomposes twice a second (measure before changing).
+
 ## In progress
 - Nothing in code. This docs PR sets the spec and backlog for the search and UI/UX improvement work.
 

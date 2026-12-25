@@ -120,7 +120,10 @@ class Media3AudioService : MediaSessionService() {
         player.setPlaybackParameters(PlaybackParameters(c.settings.speed, 1f))  // pitch stays 1 = pitch-preserved
         session = MediaSession.Builder(this, player).setCallback(object : MediaSession.Callback {
             override fun onConnect(s: MediaSession, ctl: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-                val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(PlayerConnection.DSP_CMD).add(PlayerConnection.ISOLATE_CMD).add(PlayerConnection.SILENCE_CMD).add(PlayerConnection.SLEEP_CMD).build()
+                val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().apply {
+                    // The service is exported for headsets and system controls; only Torio gets its private commands.
+                    if (ctl.packageName == packageName) add(PlayerConnection.DSP_CMD).add(PlayerConnection.ISOLATE_CMD).add(PlayerConnection.SILENCE_CMD).add(PlayerConnection.SLEEP_CMD)
+                }.build()
                 return MediaSession.ConnectionResult.accept(cmds, MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
             }
             override fun onCustomCommand(s: MediaSession, ctl: MediaSession.ControllerInfo, cmd: androidx.media3.session.SessionCommand, args: android.os.Bundle):
