@@ -9,6 +9,7 @@ namespace {
 struct Handle {
     std::vector<std::unique_ptr<torio::DfnEngine>> eng;
     std::vector<float> in, out;      // per-channel scratch
+    std::vector<float> src, res;     // interleaved scratch, reused so the audio thread does not allocate every block
 };
 std::vector<uint8_t> bytes(JNIEnv* e, jbyteArray a) {
     std::vector<uint8_t> v(e->GetArrayLength(a)); e->GetByteArrayRegion(a, 0, (jsize)v.size(), (jbyte*)v.data()); return v;
@@ -37,8 +38,10 @@ JNIEXPORT jint JNICALL Java_com_fitzy_torio_audio_dsp_NativeVoiceIsolator_native
     auto* h = reinterpret_cast<Handle*>(ptr); if (!h) return -1;
     const int ch = (int)h->eng.size();
     try {
-        std::vector<float> src((size_t)frames * ch); env->GetFloatArrayRegion(in, inOff, frames * ch, src.data());
-        std::vector<float> res((size_t)outCap * ch); int written = 0;
+        if (frames < 0 || outCap < 0 || inOff < 0 || outOff < 0) return -1;
+        auto& src = h->src; src.resize((size_t)frames * ch); env->GetFloatArrayRegion(in, inOff, frames * ch, src.data());
+        if (env->ExceptionCheck()) return -1;   // bad range: let the Java exception propagate
+        auto& res = h->res; res.resize((size_t)outCap * ch); int written = 0;
         for (int c = 0; c < ch; c++) {
             h->in.resize(frames); h->out.resize(outCap);
             for (int i = 0; i < frames; i++) h->in[i] = src[(size_t)i * ch + c];

@@ -37,6 +37,8 @@ Fixed (not device-tested): deleting the playing book left it playing and re-save
 
 ## Skills review (2026-12-25)
 Vendored skills in `.claude/skills` and reviewed app code (not search). Fixed, not device-tested: 1.25x played as 1.3x; light system bar icons missing in phone light mode; keyboard could cover Settings fields; other apps could send Torio's private player commands; parallel downloads could lose progress updates; downloads blocked the Default dispatcher; Library tab and Whole book switch reset on rotation.
+Also: path-scoped rules for the skills; JNI bridge checks array ranges and no longer allocates scratch buffers per audio block; speed snapping has a unit test.
+Security notes, unchanged: API keys are in app-private preferences without encryption; cleartext HTTP stays allowed for self-hosted servers.
 Open: database opens (and may migrate) on the main thread at startup; Player screen recomposes twice a second (measure before changing).
 
 ## In progress

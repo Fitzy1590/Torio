@@ -43,6 +43,9 @@ data class PlayerUi(
     val error: String? = null,
 )
 
+/** 0.05 steps within 0.5-3.5, so 1.25x stays 1.25x. */
+internal fun snapSpeed(s: Float): Float = (Math.round(s * 20) / 20f).coerceIn(0.5f, 3.5f)
+
 /** UI-side handle to the service's player. All UI state flows from here. */
 class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -223,7 +226,7 @@ class PlayerConnection(private val ctx: Context, private val c: AppContainer) {
     }
     fun selectTrack(i: Int) = withController { jump(it, i, 0) }
     fun setSpeed(s: Float) {
-        val v = (Math.round(s * 20) / 20f).coerceIn(0.5f, 3.5f)
+        val v = snapSpeed(s)
         c.settings.speed = v
         withController { it.setPlaybackParameters(PlaybackParameters(v, 1f)) }
     }
