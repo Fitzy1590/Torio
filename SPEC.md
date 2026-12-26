@@ -281,3 +281,4 @@ Android audiobook player: TorBox/AIOStreams search, stream/download, DSP voice c
 - AC-R3: a malformed audio file never crashes chapter parsing.
 - AC-R4: a failed Audiobookshelf push does not block other books and is replayed later.
 - AC-R5: when two books are opened in quick succession, the later one plays.
+- Given audio that is resampled to 48 kHz, When Skip silence or speed changes mid-play, Then playback continues without stalling (processors emit their end-of-stream tail once).

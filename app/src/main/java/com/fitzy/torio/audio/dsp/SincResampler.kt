@@ -62,7 +62,7 @@ class SincResampler(private val inRate: Int, private val outRate: Int, private v
     }
 
     /** Pads with silence so the last real samples come out. */
-    fun flush(): FloatArray = if (inRate == outRate) FloatArray(0) else process(FloatArray(HALF * channels), 0, HALF)
+    fun flush(): FloatArray = if (inRate == outRate || hist.isEmpty()) FloatArray(0) else process(FloatArray(HALF * channels), 0, HALF).also { reset() }
 
     fun reset() { hist = FloatArray(0); base = 0; pos = 0.0 }
 }

@@ -40,4 +40,11 @@ class SincResamplerTest {
         var e = 0.0; for (i in 3000 until out.size - 100) e += out[i] * out[i]
         assertTrue(sqrt(e / (out.size - 3100)) < 0.02)
     }
+    // Media3's pipeline asks for the end-of-stream tail on every drain poll; a non-empty repeat never lets the drain finish.
+    @Test fun flushReturnsTheTailOnlyOnce() {
+        val r = SincResampler(44100, 48000, 2)
+        r.process(FloatArray(882), 0, 441)
+        assertTrue(r.flush().isNotEmpty())
+        assertEquals(0, r.flush().size)
+    }
 }
