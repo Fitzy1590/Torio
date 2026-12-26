@@ -10,6 +10,9 @@ import androidx.work.*
 import com.fitzy.torio.TorioApp
 import com.fitzy.torio.net.TorBoxApiClient
 import com.fitzy.torio.net.isAudioFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
 
@@ -28,7 +31,9 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
     // Required for expedited work on Android 8-11; without it the worker crashes.
     override suspend fun getForegroundInfo() = foreground("Downloading audiobook")
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) { download() }
+
+    private suspend fun download(): Result {
         val bookId = inputData.getString("bookId") ?: return Result.failure()
         val c = (applicationContext as TorioApp).container
         val dao = c.db.bookDao()
@@ -42,7 +47,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                 val label = "$title (${n + 1}/${all.size})"
                 fun report(frac: Float) {
                     val pct = (((n + frac) / all.size) * 100).toInt().coerceIn(0, 100)
-                    c.downloads.value = c.downloads.value + (bookId to pct)
+                    c.downloads.update { it + (bookId to pct) }   // several downloads run at once
                 }
                 report(0f)
                 runCatching { setForeground(foreground(label, ((n.toFloat() / all.size) * 100).toInt())) }
@@ -99,7 +104,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             timber.log.Timber.tag("Download").e(e, "download failed, attempt $runAttemptCount")
             if (runAttemptCount < 3) Result.retry() else Result.failure()
         } finally {
-            c.downloads.value = c.downloads.value - bookId
+            c.downloads.update { it - bookId }
         }
     }
 
