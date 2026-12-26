@@ -27,6 +27,7 @@ class FileSource(private val f: RandomAccessFile) : ByteSource {
 
 /** Pure-Kotlin MP4/M4B chapter reader (Nero `chpl`, then QuickTime text-track via `stbl`) and folder/CUE timelines. */
 object M4bChapterParser {
+    private const val MAX_SAMPLES = 100_000
     private class Atom(val type: String, val bodyStart: Int, val end: Int)
 
     /** Returns chapters sorted by start, or empty if the file has none. */
@@ -93,6 +94,7 @@ object M4bChapterParser {
 
         val sizes = run {
             val fixed = u32(b, stsz.bodyStart + 4).toInt(); val n = u32(b, stsz.bodyStart + 8).toInt()
+            if (n !in 0..MAX_SAMPLES) return emptyList()   // a damaged file must not allocate gigabytes
             IntArray(n) { if (fixed != 0) fixed else u32(b, stsz.bodyStart + 12 + it * 4).toInt() }
         }
         val chunkOffsets = if (stco != null) {
@@ -109,6 +111,7 @@ object M4bChapterParser {
         val deltas = ArrayList<Long>()
         repeat(u32(b, stts.bodyStart + 4).toInt()) { e ->
             val cnt = u32(b, stts.bodyStart + 8 + e * 8).toInt(); val d = u32(b, stts.bodyStart + 12 + e * 8)
+            if (cnt !in 0..MAX_SAMPLES - deltas.size) return emptyList()
             repeat(cnt) { deltas += d }
         }
         for (c in chunkOffsets.indices) {

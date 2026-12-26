@@ -26,3 +26,9 @@
 - Player: `Media3AudioService` owns the one ExoPlayer and writes progress every 3 s. The UI talks to it through a `MediaController` plus `torio.*` session commands (dsp, isolate, silence, sleep).
 - Network contracts: TorBox `api.torbox.app/v1/api` (`net/Net.kt`), apibay + Knaben indexes, scrapers in `search/`, GitHub releases (`net/Updater`, tag `build-N`).
 - Track addresses: `torbox://id/fileId[?u=1]`, `torrent://hash/file?m=magnet`, or a plain URL; `localPath` wins when set.
+
+## Threading and failure rules (2026-12-26)
+- Search providers run side by side on their own threads; each failure becomes one message and the others still show.
+- Network waits that must not block the UI go through a separate job (`answerWithin`); blocking OkHttp calls ignore coroutine cancellation.
+- `TorrentStreamEngine.open` fetches metadata under a per-torrent lock, never the engine lock.
+- Audio-thread code reuses its buffers. `SincResampler` still allocates per block (open).

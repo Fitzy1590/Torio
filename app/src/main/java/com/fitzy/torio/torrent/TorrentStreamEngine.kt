@@ -27,8 +27,13 @@ class TorrentStreamEngine(private val root: File, private val seed: () -> Boolea
 
     fun dir(hash: String) = File(root, hash)
 
-    /** Blocking (up to [timeoutSec] for metadata). Starts a sequential download of the audio files. */
-    @Synchronized fun open(m: MagnetLink, timeoutSec: Int = 60): Meta {
+    private val fetchLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    /**
+     * Blocking (up to [timeoutSec] for metadata). Starts a sequential download of the audio files.
+     * The network fetch holds only a per-torrent lock, so other torrents keep playing and reporting progress meanwhile.
+     */
+    fun open(m: MagnetLink, timeoutSec: Int = 60): Meta = synchronized(fetchLocks.getOrPut(m.hash) { Any() }) {
         val s = session()
         val cached = File(dir(m.hash), "meta.torrent")
         val ti = if (cached.exists()) TorrentInfo.bdecode(cached.readBytes()) else {
@@ -37,6 +42,10 @@ class TorrentStreamEngine(private val root: File, private val seed: () -> Boolea
             dir(m.hash).mkdirs(); cached.writeBytes(bytes)
             TorrentInfo.bdecode(bytes)
         }
+        add(s, m, ti)
+    }
+
+    @Synchronized private fun add(s: SessionManager, m: MagnetLink, ti: TorrentInfo): Meta {
         val fs = ti.files()
         val files = (0 until ti.numFiles()).map { FileEntry(it, fs.filePath(it), fs.fileSize(it)) }
         if (m.hash !in handles) {
@@ -51,8 +60,8 @@ class TorrentStreamEngine(private val root: File, private val seed: () -> Boolea
     }
 
     /** Re-adds the torrent after an app restart (metadata comes from the cached .torrent, no network needed). */
-    @Synchronized fun ensureStarted(hash: String, magnet: String) {
-        if (hash in infos && (hash in handles || hash in done)) return
+    fun ensureStarted(hash: String, magnet: String) {
+        if (synchronized(this) { hash in infos && (hash in handles || hash in done) }) return
         open(TorrentUri.parseMagnet(magnet) ?: error("Bad magnet link"))
     }
 
