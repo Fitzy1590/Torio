@@ -44,7 +44,7 @@ class FullLengthAudiobooksScraper(private val http: OkHttpClient) {
         fun parsePost(html: String, url: String): FlaPost {
             val d = Jsoup.parse(html, url)
             val streams = (d.select("audio[src], audio source[src]").map { it.absUrl("src") } +
-                d.select("a[href]").map { it.absUrl("href") }.filter { audioExt.containsMatchIn(it) }).filter { it.isNotBlank() }.distinct()
+                d.select("a[href]").map { it.absUrl("href") }.filter { audioExt.containsMatchIn(it) }).filter { it.startsWith("http://") || it.startsWith("https://") }.distinct()
             val text = d.text()
             fun field(vararg keys: String) = keys.firstNotNullOfOrNull { k ->
                 Regex("""(?i)$k\s*(?:by)?\s*:?\s*([A-Z][\w.'’-]*(?: [A-Z][\w.'’-]*){0,3})""").find(text)?.groupValues?.get(1)

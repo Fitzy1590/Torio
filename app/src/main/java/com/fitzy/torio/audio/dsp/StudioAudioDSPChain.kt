@@ -14,6 +14,7 @@ import java.nio.ByteBuffer
 class StudioAudioDSPChain : BaseAudioProcessor() {
     private var chains: Array<StudioVoiceChain> = emptyArray()
     private var dry: Array<FloatArray> = emptyArray(); private var di = 0
+    private var w = FloatArray(0); private var d = FloatArray(0); private var x = FloatArray(0)   // one frame each, reused per block
     private var limiter: PeakLimiter? = null
     private var leveler: LoudnessLeveler? = null
     private var wet = 1f; private var width = 1.0; private var wetStep = 0f; private var widthStep = 0.0
@@ -24,6 +25,7 @@ class StudioAudioDSPChain : BaseAudioProcessor() {
         chains = Array(inputAudioFormat.channelCount) { StudioVoiceChain(sr) }
         dry = Array(chains.size) { FloatArray(chains[0].latencySamples.coerceAtLeast(1)) }; di = 0
         limiter = PeakLimiter(sr, chains.size)
+        w = FloatArray(chains.size); d = FloatArray(chains.size); x = FloatArray(chains.size)
         leveler = LoudnessLeveler(sr, chains.size).also { l -> leveler?.let { old -> if (old.estimateLufs > -70.0) l.seed(old) } }
         wet = if (PureVoiceState.enabled.value) 1f else 0f
         wetStep = 1f / (0.03f * sr); widthStep = WIDE / (0.05 * sr)
@@ -38,7 +40,6 @@ class StudioAudioDSPChain : BaseAudioProcessor() {
         val earbud = PureVoiceState.profile == OutputProfile.EARBUD
         for (c in chains) { c.speaker = !earbud; c.exciterOn = PureVoiceState.exciter }
         val wTarget = if (earbud) 1.0 + WIDE else 1.0
-        val w = FloatArray(ch); val d = FloatArray(ch); val x = FloatArray(ch)
         val lv = leveler!!; val lim = limiter!!
         if (PureVoiceState.levelerReset) { PureVoiceState.levelerReset = false; lv.reset() }
         val leveling = PureVoiceState.leveling

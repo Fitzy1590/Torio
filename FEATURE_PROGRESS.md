@@ -41,6 +41,10 @@ Also: path-scoped rules for the skills; JNI bridge checks array ranges and no lo
 Security notes, unchanged: API keys are in app-private preferences without encryption; cleartext HTTP stays allowed for self-hosted servers.
 Open: database opens (and may migrate) on the main thread at startup; Player screen recomposes twice a second (measure before changing).
 
+## Full audit (2026-12-26)
+Fixed, not device-tested: search providers ran one after another; Internet Archive broke on brackets or colons; an unreachable Audiobookshelf server delayed opening books; a magnet metadata fetch froze other torrent work; damaged M4B tables could exhaust memory; scraped non-web links are dropped; studio chain allocated on every block; Settings switches now toggle from the whole row and are labelled for screen readers.
+Open: signing key public; skip-silence loop; database opens on the main thread; `SincResampler` allocations; studio chain keeps state across seeks.
+
 ## In progress
 - Nothing in code. This docs PR sets the spec and backlog for the search and UI/UX improvement work.
 

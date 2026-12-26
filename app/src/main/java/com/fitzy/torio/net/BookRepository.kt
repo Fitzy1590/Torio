@@ -17,19 +17,29 @@ class BookRepository(private val c: AppContainer) {
         com.fitzy.torio.search.SearchLog.log { "search query='$q' torboxKey=${c.settings.torboxKey.isNotBlank()}" }
         // Without a key only the direct sources (Full Length Audiobooks, Internet Archive) can play anything.
         val keyed = c.settings.torboxKey.isNotBlank()
-        val (cloud, errors) = if (keyed) com.fitzy.torio.search.SearchLog.timed("TorBox cloud", { r: Pair<List<SourceResult>, List<String>> -> r.first.size }) { torbox.searchCloud(q) }.let { it.first to it.second.toMutableList() }
-            else emptyList<SourceResult>() to mutableListOf("Add your TorBox key in Settings for torrent results")
+        // Providers run side by side, so a search takes as long as the slowest one rather than the sum of all of them.
+        val pool = java.util.concurrent.Executors.newCachedThreadPool()
+        fun provider(name: String, block: () -> List<SourceResult>) =
+            pool.submit(java.util.concurrent.Callable { runCatching { com.fitzy.torio.search.SearchLog.timed(name, List<SourceResult>::size, block) } })
         val queries = if (!keyed) emptyList() else listOfNotNull(q, "$q Unabridged", q.takeIf { Regex("""[0-9]{9,13}X?|B[0-9A-Z]{9}""").matches(it.trim()) }?.trim()).distinct()
         com.fitzy.torio.search.SearchLog.log { "index variants=$queries" }
-        val pairs = queries.map { qq -> java.util.concurrent.Callable { index.search(qq) } }.let { java.util.concurrent.Executors.newFixedThreadPool(3).run { try { invokeAll(it).map { f -> f.get() } } finally { shutdown() } } }
+        val cloudJob = if (!keyed) null else pool.submit(java.util.concurrent.Callable { com.fitzy.torio.search.SearchLog.timed("TorBox cloud", { r: Pair<List<SourceResult>, List<String>> -> r.first.size }) { torbox.searchCloud(q) } })
+        val indexJobs = queries.map { qq -> pool.submit(java.util.concurrent.Callable { index.search(qq) }) }
+        val abbJob = if (!keyed) null else provider("AudiobookBay") { com.fitzy.torio.search.AudiobookBayScraper(c.http) { c.settings.abbUrl }.search(q) }
+        val flaJob = provider("Full Length Audiobooks") { com.fitzy.torio.search.FullLengthAudiobooksScraper(c.http).search(q) }
+        val iaJob = provider("Internet Archive") { com.fitzy.torio.search.InternetArchiveClient(c.http).search(q) }
+        pool.shutdown()
+        val errors = mutableListOf<String>()
+        val cloud = cloudJob?.get()?.let { errors += it.second; it.first } ?: emptyList<SourceResult>().also { errors += "Add your TorBox key in Settings for torrent results" }
+        val pairs = indexJobs.map { it.get() }
         val indexFound = pairs.flatMap { it.first }
         errors += pairs.flatMap { it.second }.distinct()
-        val abb = if (!keyed) emptyList() else runCatching { com.fitzy.torio.search.SearchLog.timed("AudiobookBay", List<SourceResult>::size) { com.fitzy.torio.search.AudiobookBayScraper(c.http) { c.settings.abbUrl }.search(q) } }.getOrElse { errors += "AudiobookBay: ${it.message}"; emptyList() }
+        val abb = abbJob?.get()?.getOrElse { errors += "AudiobookBay: ${it.message}"; emptyList() }.orEmpty()
         val found = indexFound + abb
         val cached = if (!keyed) emptySet() else runCatching { com.fitzy.torio.search.SearchLog.timed("TorBox cache check", Set<String>::size) { torbox.cachedHashes(found.mapNotNull { it.hash }.distinct()) } }
             .getOrElse { errors += "TorBox cache check: ${it.message}"; emptySet() }
-        val fla = runCatching { com.fitzy.torio.search.SearchLog.timed("Full Length Audiobooks", List<SourceResult>::size) { com.fitzy.torio.search.FullLengthAudiobooksScraper(c.http).search(q) } }.getOrElse { errors += "Full Length Audiobooks: ${it.message}"; emptyList() }
-        val ia = runCatching { com.fitzy.torio.search.SearchLog.timed("Internet Archive", List<SourceResult>::size) { com.fitzy.torio.search.InternetArchiveClient(c.http).search(q) } }.getOrElse { errors += "Internet Archive: ${it.message}"; emptyList() }
+        val fla = flaJob.get().getOrElse { errors += "Full Length Audiobooks: ${it.message}"; emptyList() }
+        val ia = iaJob.get().getOrElse { errors += "Internet Archive: ${it.message}"; emptyList() }
         val mine = cloud.mapNotNull { it.hash }.toSet()
         val fresh = found.filter { it.hash !in mine }.map { if (it.hash in cached) it.copy(cached = true) else it }
         val all = (cloud + com.fitzy.torio.search.SearchRanker.relevant(fresh + fla, q) + ia).filter { it.sizeBytes == 0L || it.sizeBytes > 5L shl 20 }

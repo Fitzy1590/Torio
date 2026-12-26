@@ -6,6 +6,12 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
+/** [block]'s result if it arrives within [ms], else null. [block] keeps running in this scope, so blocking calls cannot stall the caller. */
+internal suspend fun <T> CoroutineScope.answerWithin(ms: Long, block: suspend () -> T): T? {
+    val job = async(Dispatchers.IO) { block() }
+    return withTimeoutOrNull(ms) { job.await() }
+}
+
 object AbsMerge {
     /** Maps a whole-book position onto (track index, position in track); null if any track length is unknown. */
     fun locate(durs: List<Long>, absMs: Long): Pair<Int, Long>? {
@@ -63,7 +69,8 @@ class AudiobookshelfSyncManager(
     override suspend fun progressFor(bookId: String): ProgressEntity? {
         val l = local.progressFor(bookId)
         if (!client.configured()) return l
-        return runCatching { withTimeout(4_000) { pull(bookId, l) } }.getOrDefault(l)
+        // Blocking HTTP ignores cancellation, so wait on a separate job: an unreachable server must not delay opening a book.
+        return runCatching { scope.answerWithin(4_000) { pull(bookId, l) } }.getOrElse { if (it is CancellationException) throw it; null } ?: l
     }
 
     private suspend fun itemFor(bookId: String): String? = withContext(Dispatchers.IO) {

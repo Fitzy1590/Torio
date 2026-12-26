@@ -16,6 +16,8 @@
       "Read(**/build/**)",
       "Read(**/.gradle/**)",
       "Read(node_modules/**)",
+      "Read(Library/**)",
+      "Read(Temp/**)",
       "Edit(.github/workflows/**)"
     ]
   },

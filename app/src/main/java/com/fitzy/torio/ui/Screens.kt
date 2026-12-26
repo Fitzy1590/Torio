@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
@@ -359,6 +360,15 @@ private fun ThemeSwatch(t: TorioTheme, selected: Boolean, onClick: () -> Unit) {
 
 private fun Modifier.clickableNoRipple(f: () -> Unit) = this.then(Modifier.clickable(onClick = f))
 
+/** The whole row toggles, and screen readers announce the label with the switch. */
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f).padding(end = 8.dp)); Switch(checked, null)
+    }
+}
+
 @Composable
 private fun SettingsScreen(vm: TorioViewModel) {
     val s = vm.settings
@@ -391,35 +401,17 @@ private fun SettingsScreen(vm: TorioViewModel) {
         OutlinedTextField(absTok, { absTok = it; s.absToken = it }, label = { Text("Audiobookshelf API token") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
         OutlinedTextField(abb, { abb = it; s.abbUrl = it }, label = { Text("AudiobookBay address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Auto-resume on launch", Modifier.weight(1f)); Switch(auto, { auto = it; s.autoResume = it })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Smart auto-rewind on resume", Modifier.weight(1f)); Switch(rewind, { rewind = it; s.autoRewind = it })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Auto-update on launch", Modifier.weight(1f)); Switch(autoUpd, { autoUpd = it; s.autoUpdate = it })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Keep seeding magnet downloads after they finish", Modifier.weight(1f)); Switch(seed, { seed = it; s.seedTorrents = it })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Studio voice chain (float DSP, experimental; applies after you close and reopen the app)", Modifier.weight(1f)); Switch(studio, { studio = it; s.studioDsp = it })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Harmonic exciter (adds synthetic highs; needs Studio chain)", Modifier.weight(1f)); Switch(exciter, { exciter = it; s.exciter = it; com.fitzy.torio.audio.dsp.PureVoiceState.exciter = it })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Neural voice isolation (experimental, uses CPU; applies after you close and reopen the app)", Modifier.weight(1f)); Switch(neural, { neural = it; s.neuralIsolate = it })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Level loudness between books (studio chain)", Modifier.weight(1f)); Switch(level, { level = it; s.levelLoudness = it; com.fitzy.torio.audio.dsp.PureVoiceState.leveling = it })
-        }
+        SwitchRow("Auto-resume on launch", auto) { auto = it; s.autoResume = it }
+        SwitchRow("Smart auto-rewind on resume", rewind) { rewind = it; s.autoRewind = it }
+        SwitchRow("Auto-update on launch", autoUpd) { autoUpd = it; s.autoUpdate = it }
+        SwitchRow("Keep seeding magnet downloads after they finish", seed) { seed = it; s.seedTorrents = it }
+        SwitchRow("Studio voice chain (float DSP, experimental; applies after you close and reopen the app)", studio) { studio = it; s.studioDsp = it }
+        SwitchRow("Harmonic exciter (adds synthetic highs; needs Studio chain)", exciter) { exciter = it; s.exciter = it; com.fitzy.torio.audio.dsp.PureVoiceState.exciter = it }
+        SwitchRow("Neural voice isolation (experimental, uses CPU; applies after you close and reopen the app)", neural) { neural = it; s.neuralIsolate = it }
+        SwitchRow("Level loudness between books (studio chain)", level) { level = it; s.levelLoudness = it; com.fitzy.torio.audio.dsp.PureVoiceState.leveling = it }
         val pipe by com.fitzy.torio.audio.dsp.PureVoiceState.status.collectAsStateWithLifecycle()
         Text("Audio pipeline: $pipe", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Diagnostic logging (off = no log kept)", Modifier.weight(1f)); Switch(diag, { diag = it; s.diagLog = it; com.fitzy.torio.diagnostics.Diag.setEnabled(it) })
-        }
+        SwitchRow("Diagnostic logging (off = no log kept)", diag) { diag = it; s.diagLog = it; com.fitzy.torio.diagnostics.Diag.setEnabled(it) }
         OutlinedButton({ vm.exportDiagnostics(ctx) }, Modifier.heightIn(min = 48.dp)) { Text("Export Diagnostic Package") }
         Text("Torio build ${com.fitzy.torio.net.Updater.currentBuild(ctx)}", style = MaterialTheme.typography.bodySmall)
         when (val u = upd) {

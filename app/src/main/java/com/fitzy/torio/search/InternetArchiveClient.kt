@@ -14,7 +14,9 @@ data class IaFiles(val urls: List<String>, val sizeBytes: Long, val bitrate: Int
 class InternetArchiveClient(private val http: OkHttpClient) {
     /** Blocking: call from Dispatchers.IO. Reads the file list of at most [limit] items. */
     fun search(query: String, limit: Int = 5): List<SourceResult> {
-        val q = "(title:($query) OR creator:($query)) AND collection:(librivoxaudio) AND mediatype:(audio)"
+        val words = plainWords(query)
+        if (words.isEmpty()) return emptyList()
+        val q = "(title:($words) OR creator:($words)) AND collection:(librivoxaudio) AND mediatype:(audio)"
         val url = "$BASE/advancedsearch.php?q=${enc(q)}&fl[]=identifier&fl[]=title&fl[]=creator&rows=$limit&output=json"
         return parseSearch(get(url)).take(limit).mapNotNull { item ->
             val f = runCatching { parseFiles(item.id, get("$BASE/metadata/${item.id}")) }.getOrNull() ?: return@mapNotNull null
@@ -31,6 +33,10 @@ class InternetArchiveClient(private val http: OkHttpClient) {
 
     companion object {
         const val BASE = "https://archive.org"
+        /** The query goes into Lucene syntax: keep words only, so brackets, quotes and colons cannot break or rewrite it. */
+        fun plainWords(query: String) = query.replace(Regex("""[^\p{L}\p{Nd}' ]"""), " ").split(' ')
+            .filter { it.isNotBlank() }.joinToString(" ") { if (it in setOf("AND", "OR", "NOT")) it.lowercase() else it }
+
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
         fun parseSearch(json: String): List<IaItem> =
