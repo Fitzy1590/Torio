@@ -264,3 +264,6 @@ Vote: [x] Option A (Full Native Torio Engine). Build env: ANDROID_HOME=/opt/andr
 - [x] Bundled variable fonts, SIL OFL 1.1, latin subset, converted from @fontsource-variable 5.3.0 (`res/font/*_var.ttf`, licences in `assets/licenses/`): Inter (body, all themes), Fraunces (Editorial titles), Outfit (Cinematic titles), Lora (Vinyl titles), Matte titles = Inter. About 340 KB total.
 - [x] Library: filters All books / In progress / Downloaded / Finished; first book is a full-width hero card, the rest are cover tiles in an adaptive grid (160 dp min, so tablets and the Fold get more columns)
 - [ ] Not done: live 5-band spectrum (needs a new audio processor), dedicated two-pane tablet layout, `assembleDebug` native build, in-app OFL licence screen
+
+## Skip-silence loop (2026-12-26)
+Root cause: Resample48k emitted a tail on every end-of-stream call, so Media3's drain never finished. Fixed; reproduced against Media3 1.5.1 pipeline sources in a throwaway harness. Not device-tested.

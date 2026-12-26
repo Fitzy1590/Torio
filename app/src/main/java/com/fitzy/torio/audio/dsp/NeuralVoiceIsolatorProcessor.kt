@@ -28,6 +28,7 @@ class NeuralVoiceIsolatorProcessor(private val ctx: Context, private val blockFr
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val n = inputBuffer.remaining() / 4; val frames = n / ch
+        if (n == 0) return                                        // must not replace an unread end-of-stream tail
         if (inBuf.size < n) inBuf = FloatArray(n)
         inputBuffer.asFloatBuffer().get(inBuf, 0, n); inputBuffer.position(inputBuffer.limit())
         val cap = frames + 4096
@@ -41,8 +42,9 @@ class NeuralVoiceIsolatorProcessor(private val ctx: Context, private val blockFr
         val cap = 8192
         if (outBuf.size < cap * ch) outBuf = FloatArray(cap * ch)
         val w = iso?.flush(outBuf, 0, cap) ?: 0
+        if (w <= 0) return
         timber.log.Timber.tag("Dsp").i("neural end-of-stream tail=$w frames")
-        if (w > 0) emit(outBuf, w)
+        emit(outBuf, w)
     }
 
     override fun onFlush() { timber.log.Timber.tag("Dsp").i("neural flush"); iso?.reset() }

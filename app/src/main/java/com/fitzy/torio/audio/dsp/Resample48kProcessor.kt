@@ -20,12 +20,13 @@ class Resample48kProcessor : BaseAudioProcessor() {
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val n = inputBuffer.remaining() / 4
+        if (n == 0) return                                        // must not replace an unread end-of-stream tail
         if (scratch.size < n) scratch = FloatArray(n)
         inputBuffer.asFloatBuffer().get(scratch, 0, n); inputBuffer.position(inputBuffer.limit())
         emit(rs!!.process(scratch, 0, n / ch))
     }
 
-    override fun onQueueEndOfStream() { rs?.let { emit(it.flush()) } }
+    override fun onQueueEndOfStream() { rs?.flush()?.takeIf { it.isNotEmpty() }?.let { emit(it) } }   // Media3 calls this repeatedly while draining
     override fun onFlush() { timber.log.Timber.tag("Dsp").i("resample flush"); rs?.reset() }
     override fun onReset() { rs = null }
 
